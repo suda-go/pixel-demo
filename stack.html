@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>一起盖一栋楼(叠叠乐)</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:#e9eef4;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #sub{font-size:12px;color:#556}
+  #wrap{width:min(360px,94vw);margin:6px auto}
+  canvas{width:100%;display:block;border-radius:16px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #c3ccd6}
+  #dev{font-size:12px;margin:6px auto;padding:6px;background:#fff;border:1px dashed #bbb;border-radius:10px;width:min(380px,96vw)}
+  #dev button{font-size:13px;padding:5px 9px;margin:2px;border-radius:14px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  #dstat{color:#888;margin-top:2px}
+  #ticker{font-size:12px;color:#556;height:18px;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 22px;width:min(340px,90vw);line-height:1.7;animation:zoom .35s}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🏢 一起盖一栋楼</h3>
+<div id="sub">点击屏幕或按空格,把楼层放下去。对得越准楼越稳,盖到 50 层封顶。你盖的每一层,都会接在同事的楼层上面。</div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="dev">🛠 演示模式:
+  <button id="d1">🤖 完美放一层</button>
+  <button id="d2">🏁 自动盖到封顶</button>
+  <button id="d3">⚡ 直接看结算</button>
+  <button id="d0">⏹ 停止</button>
+  <div id="dstat">自动模式每一层都完美对齐,大约 10 秒盖到 50 层。</div>
+</div>
+<div id="ticker"></div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1, GROUND = 560, BH = 24, BASE_W = 200, GOAL = 50, MATE_FLOORS = 6;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+// 每 10 层一个价值观层
+const VALUE_FLOORS = [
+  ['和用户交朋友', '🎧'], ['工程师思维', '📊'], ['主人翁精神', '🙋'], ['信任第一', '🤝'],
+  ['共创共识', '💡'], ['结果导向', '🎯'], ['坚韧乐观', '💪'], ['持续成长', '🌱']
+];
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  perfect: c => tone(392 * Math.pow(2, Math.min(c, 14) / 12), .16, 'triangle', .12),
+  cut: () => tone(220, .1, 'square', .06, 140),
+  miss: () => tone(300, .6, 'sawtooth', .1, 60),
+  milestone: () => [523, 659, 784].forEach((f, i) => setTimeout(() => tone(f, .14, 'triangle', .1), i * 90)),
+  top: () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, .2, 'triangle', .1), i * 120))
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 状态 ----------
+let floors, block, debris, fx, combo, state, camY, camT, stats, revived, topped, companyH, startFloor, bonus;
+function newGame() {
+  floors = []; debris = []; fx = []; combo = 0; camY = 0; camT = 0; revived = false; topped = false; bonus = 0;
+  stats = {perfect: 0, maxCombo: 0, grow: 0};
+  companyH = 128000 + Math.floor(Math.random() * 900); startFloor = companyH + 1;
+  for (let i = 0; i < MATE_FLOORS; i++) floors.push({x: (W - BASE_W) / 2, w: BASE_W, mate: MATES[(i * 5 + 3) % MATES.length], no: companyH - MATE_FLOORS + 1 + i});
+  spawn(); state = 'play'; close();
+}
+const mine = () => floors.length - MATE_FLOORS;
+const top = () => floors[floors.length - 1];
+function spawn() {
+  const n = mine() + 1, prev = top(), fromLeft = n % 2 === 1;
+  const rush = n > 12 && n % 10 !== 0 && Math.random() < .12;
+  const speed = Math.min(430, 150 + n * 5) * (rush ? 1.5 : 1);
+  block = {x: fromLeft ? -prev.w * .6 : W - prev.w * .4, w: prev.w, dir: fromLeft ? 1 : -1, speed, rush, value: n % 10 === 0 ? VALUE_FLOORS[(n / 10 - 1) % 8] : null};
+  if (rush) toast('🚨 紧急需求层:这一层移动得特别快');
+}
+
+// ---------- 放下 ----------
+function drop() {
+  if (state !== 'play') return;
+  const prev = top(), b = block, n = mine() + 1;
+  const l = Math.max(b.x, prev.x), r = Math.min(b.x + b.w, prev.x + prev.w), ov = r - l;
+  if (ov <= 0) { debris.push({x: b.x, w: b.w, i: floors.length, vy: 0, vx: b.dir * 60, rot: 0, vr: b.dir * 2}); block = null; state = 'fall'; sfx.miss(); setTimeout(gameOver, 900); return; }
+  let nx = l, nw = ov, perfect = Math.abs(b.x - prev.x) < 5;
+  if (perfect) {
+    nx = prev.x; nw = prev.w; combo++; stats.perfect++; stats.maxCombo = Math.max(stats.maxCombo, combo); sfx.perfect(combo);
+    if (combo >= 3 && nw < BASE_W) { const g = Math.min(10, BASE_W - nw); nx -= g / 2; nw += g; stats.grow++; fxText('🌱 连续完美,楼层变宽'); }
+    fx.push({t: 'ring', i: floors.length, x: nx, w: nw, life: .5});
+    if (b.value) { bonus += 5; }
+  } else {
+    combo = 0; sfx.cut();
+    const cutX = b.x < prev.x ? b.x : r, cutW = b.w - ov;
+    debris.push({x: cutX, w: cutW, i: floors.length, vy: 0, vx: (b.x < prev.x ? -1 : 1) * 80, rot: 0, vr: (b.x < prev.x ? -1 : 1) * 3});
+  }
+  floors.push({x: nx, w: nw, value: b.value, rush: b.rush, perfect});
+  companyH++;
+  if (b.value) { sfx.milestone(); toast(b.value[1] + ' 第 ' + n + ' 层「' + b.value[0] + '层」落成' + (perfect ? ',完美 +5' : '')); }
+  else if (perfect && combo > 1) fxText('完美 ×' + combo);
+  camT = Math.max(0, floors.length * BH - 300);
+  if (n === GOAL && !topped) { topped = true; state = 'topped'; sfx.top(); fireworks(); setTimeout(toppedOut, 1400); return; }
+  spawn();
+}
+function fxText(s) { fx.push({t: 'txt', s, i: floors.length, life: 1}); }
+function fireworks() { for (let k = 0; k < 4; k++) for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, sp = 80 + Math.random() * 180; fx.push({t: 'p', x: 60 + k * 80, y: 140 + (k % 2) * 60, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: ['#ff6900', '#ffd54f', '#4fc3f7', '#e91e63'][k], life: 1.6}); } }
+
+// ---------- 输入 ----------
+cv.addEventListener('pointerdown', e => { e.preventDefault(); if (!autoMode) drop(); });
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!autoMode && !e.repeat) drop(); } });
+
+// ---------- 结束 ----------
+function titleOf() {
+  const n = mine(), t = [];
+  if (n >= GOAL) t.push('🏗 封顶功臣'); else if (n >= 30) t.push('🧱 高楼建设者'); else if (n >= 15) t.push('🔨 靠谱施工员'); else t.push('☕ 搬砖练习生');
+  if (stats.maxCombo >= 10) t.push('🎯 毫米级强迫症'); else if (stats.maxCombo >= 5) t.push('🎯 稳准狠');
+  if (stats.grow >= 3) t.push('🌱 越盖越宽');
+  return t;
+}
+function toppedOut() {
+  if (state !== 'topped') return;
+  open(`<h3 style="margin-top:0">🎆 封顶啦!</h3>你一口气盖了 ${GOAL} 层,点亮了 5 个价值观层<br>
+    <button id="ct">继续往上盖</button><button id="st" class="g">就到这里,看结算</button>`);
+  $('ct').onclick = () => { close(); state = 'play'; spawn(); };
+  $('st').onclick = () => { close(); gameOver(); };
+  if (autoMode) setTimeout(() => { if (autoMode) { setAuto(null); close(); gameOver(); } }, 1200);
+}
+function gameOver() {
+  state = 'over';
+  const n = mine(), t = titleOf(), values = floors.filter(f => f.value).map(f => f.value[1] + f.value[0]);
+  const beat = Math.min(99, Math.round(n * 1.6 + stats.maxCombo));
+  open(`<h3 style="margin-top:0">${n >= GOAL ? '🏢 你的楼段封顶了' : '这一层没接住'}</h3>
+    你盖了 <b style="font-size:26px;color:#ff6900">${n}</b> 层<br>
+    ${n ? `是全公司大楼的第 <b>${startFloor.toLocaleString()}</b> 到 <b>${(startFloor + n - 1).toLocaleString()}</b> 层` : '还没盖上一层'}<br>
+    完美 ${stats.perfect} 次,最高连续完美 ×${stats.maxCombo}<br>
+    ${values.length ? '点亮价值观层:' + values.join('、') + '<br>' : ''}
+    打败了 ${beat}% 的同事(演示数据)<br><b>称号:${t.join(' ')}</b><br>
+    ${revived || n >= GOAL ? '' : '<button id="rv">🙋 同事扶一把(每局 1 次)</button>'}
+    <button id="ps" class="g">🖼 战报海报</button><button id="ag" class="g">再盖一次</button>`);
+  if (!revived && n < GOAL) $('rv').onclick = () => { revived = true; close(); state = 'play'; spawn(); toast('🙋 ' + MATES[Math.floor(Math.random() * MATES.length)] + ' 扶住了这一层,继续盖'); };
+  $('ps').onclick = () => poster(t);
+  $('ag').onclick = newGame;
+}
+function poster(t) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 860; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 860); gr.addColorStop(0, '#1a237e'); gr.addColorStop(.6, '#ff8a65'); gr.addColorStop(1, '#ffe0b2'); g.fillStyle = gr; g.fillRect(0, 0, 540, 860);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 42px sans-serif'; g.fillText('一起盖一栋楼 · 战报', 270, 70);
+  const n = mine(); g.font = '24px sans-serif'; g.fillText('我盖了 ' + n + ' 层 · ' + t.join(' '), 270, 110);
+  // 画楼
+  const fh = Math.min(12, 560 / floors.length), baseY = 760, sc = 1.6;
+  floors.forEach((f, i) => {
+    const y = baseY - (i + 1) * fh, x = 270 + (f.x + f.w / 2 - W / 2) * sc - f.w * sc / 2;
+    g.fillStyle = f.mate ? '#90a4ae' : f.value ? '#ffc107' : `hsl(${20 + i * 3},80%,${60 - Math.min(20, i / 3)}%)`;
+    g.fillRect(x, y, f.w * sc, fh - 1);
+  });
+  g.fillStyle = '#5d4037'; g.fillRect(60, baseY, 420, 10);
+  g.fillStyle = '#333'; g.font = '20px sans-serif'; g.fillText('全公司大楼第 ' + startFloor.toLocaleString() + '–' + (startFloor + Math.max(0, n - 1)).toLocaleString() + ' 层由我建造', 270, 810);
+  g.fillText('来接着我往上盖', 270, 840);
+  const a = document.createElement('a'); a.download = '一起盖一栋楼战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+
+// ---------- 演示模式 ----------
+let autoMode = null, lastAuto = 0;
+function setAuto(m) { autoMode = m; $('dstat').textContent = m ? '自动盖楼中……(' + mine() + ' / ' + GOAL + ' 层)' : '自动模式每一层都完美对齐,大约 10 秒盖到 50 层。'; }
+function perfectDrop() { if (state !== 'play' || !block) return; block.x = top().x; drop(); }
+$('d1').onclick = () => { setAuto(null); if (state === 'over') newGame(); perfectDrop(); };
+$('d2').onclick = () => { if (state === 'over') newGame(); setAuto('all'); };
+$('d3').onclick = () => {
+  setAuto(null); if (state !== 'play' && state !== 'topped') newGame();
+  const m = muted; muted = true;
+  while (mine() < GOAL && state === 'play') { block.x = top().x; drop(); }
+  muted = m; close(); gameOver();
+};
+$('d0').onclick = () => setAuto(null);
+
+// ---------- 绘制 ----------
+function mixC(a, b, k) { return a.map((v, i) => Math.round(v + (b[i] - v) * k)); }
+function sky(h) { // 随楼层高度:白天 → 黄昏 → 夜晚
+  const D = [[178, 223, 252], [232, 244, 255]], S = [[255, 171, 120], [255, 224, 178]], N = [[20, 30, 90], [60, 50, 120]];
+  let top, bot; if (h < 25) { const k = h / 25; top = mixC(D[0], S[0], k); bot = mixC(D[1], S[1], k); } else { const k = Math.min(1, (h - 25) / 20); top = mixC(S[0], N[0], k); bot = mixC(S[1], N[1], k); }
+  return [top, bot].map(c => `rgb(${c})`);
+}
+const sy = i => GROUND - (i + 1) * BH + camY;
+function drawFloor(f, i, x, w, alpha) {
+  const y = sy(i);
+  if (y > H + 30 || y < -40) return;
+  ctx.globalAlpha = alpha || 1;
+  const col = f.mate ? '#90a4ae' : f.value ? '#ffc107' : f.rush ? '#ef5350' : `hsl(${20 + i * 3},78%,${62 - Math.min(18, (i - MATE_FLOORS) / 3)}%)`;
+  ctx.fillStyle = col; ctx.fillRect(x, y, w, BH - 1);
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(x, y + BH - 5, w, 4);
+  ctx.fillStyle = f.value ? 'rgba(255,255,255,.0)' : 'rgba(255,255,230,.75)';
+  for (let wx = x + 8; wx < x + w - 10; wx += 16) ctx.fillRect(wx, y + 6, 8, 9);
+  ctx.fillStyle = '#333'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  if (f.mate) { ctx.fillStyle = '#fff'; ctx.fillText(f.mate + ' 盖的 · 第 ' + f.no.toLocaleString() + ' 层', x + w / 2, y + 16); }
+  if (f.value) { ctx.font = 'bold 12px sans-serif'; ctx.fillText(f.value[1] + ' ' + f.value[0] + '层', x + w / 2, y + 16); }
+  ctx.globalAlpha = 1;
+}
+function draw(dt) {
+  const n = mine(), [st, sb] = sky(n);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, st); g.addColorStop(1, sb); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (n > 30) { ctx.fillStyle = `rgba(255,255,255,${Math.min(.9, (n - 30) / 15)})`; for (let i = 0; i < 40; i++) { const x = (i * 97) % W, y = ((i * 53) % 400 + camY * .1) % H; ctx.fillRect(x, y, 2, 2); } }
+  // 云
+  ctx.fillStyle = 'rgba(255,255,255,.7)';
+  [[60, 8], [250, 17], [120, 28], [290, 38]].forEach(([x, fl]) => { const y = sy(MATE_FLOORS + fl) - 40 + camY * -.3 + camY * .3; const yy = GROUND - (MATE_FLOORS + fl) * BH + camY * .6; ctx.beginPath(); ctx.ellipse(x, yy, 34, 12, 0, 0, 6.29); ctx.ellipse(x + 24, yy - 6, 24, 12, 0, 0, 6.29); ctx.fill(); });
+  // 地面
+  const gy = GROUND + camY; if (gy < H) { ctx.fillStyle = '#7cb342'; ctx.fillRect(0, gy, W, H - gy); ctx.fillStyle = '#5d4037'; ctx.fillRect((W - BASE_W) / 2 - 10, gy, BASE_W + 20, 8); }
+  floors.forEach((f, i) => drawFloor(f, i, f.x, f.w));
+  // 你的第一层分界线
+  const fy = sy(MATE_FLOORS - 1); if (fy > -20 && fy < H) { ctx.strokeStyle = '#ff6900'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ff6900'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('↑ 从这里开始是你盖的', 6, fy - 4); }
+  // 移动中的楼层
+  if (block && state === 'play') {
+    block.x += block.dir * block.speed * dt;
+    const lo = -block.w * .6, hi = W - block.w * .4; if (block.x < lo) { block.x = lo; block.dir = 1; } if (block.x > hi) { block.x = hi; block.dir = -1; }
+    drawFloor({value: block.value, rush: block.rush}, floors.length, block.x, block.w);
+    const p = top(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(p.x, sy(floors.length) - 4); ctx.lineTo(p.x, sy(floors.length - 1)); ctx.moveTo(p.x + p.w, sy(floors.length) - 4); ctx.lineTo(p.x + p.w, sy(floors.length - 1)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 掉落的碎块
+  debris.forEach(d => { d.vy += 1200 * dt; d.x += d.vx * dt; d.rot += d.vr * dt; d.y = (d.y || 0) + d.vy * dt; ctx.save(); ctx.translate(d.x + d.w / 2, sy(d.i) + BH / 2 + d.y); ctx.rotate(d.rot); ctx.fillStyle = 'rgba(255,138,101,.9)'; ctx.fillRect(-d.w / 2, -BH / 2, d.w, BH - 1); ctx.restore(); });
+  debris = debris.filter(d => d.y < 900);
+  // 特效
+  fx = fx.filter(f => (f.life -= dt) > 0);
+  fx.forEach(f => {
+    if (f.t === 'ring') { ctx.strokeStyle = `rgba(255,255,255,${f.life * 2})`; ctx.lineWidth = 3; const k = (1 - f.life / .5) * 10; ctx.strokeRect(f.x - k, sy(f.i) - k, f.w + k * 2, BH + k * 2); }
+    if (f.t === 'txt') { ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 3; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; const y = sy(f.i) - 20 - (1 - f.life) * 30; ctx.strokeText(f.s, W / 2, y); ctx.fillText(f.s, W / 2, y); ctx.globalAlpha = 1; }
+    if (f.t === 'p') { f.vy += 200 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.globalAlpha = Math.min(1, f.life); ctx.fillStyle = f.c; ctx.fillRect(f.x, f.y, 4, 4); ctx.globalAlpha = 1; }
+  });
+  // HUD
+  ctx.textAlign = 'left'; ctx.fillStyle = n > 30 ? '#fff' : '#263238'; ctx.font = 'bold 44px sans-serif'; ctx.fillText(n, 16, 54);
+  ctx.font = '12px sans-serif'; ctx.fillText('层 · 目标 ' + GOAL + ' 层封顶' + (combo > 1 ? ' · 连续完美 ×' + combo : ''), 18, 74);
+  ctx.textAlign = 'right'; ctx.font = '11px sans-serif'; ctx.fillText('全公司大楼今日高度', W - 14, 24);
+  ctx.font = 'bold 16px sans-serif'; ctx.fillText(companyH.toLocaleString() + ' 层', W - 14, 44);
+  const nv = Math.ceil((n + 1) / 10) * 10; if (n < GOAL) { ctx.font = '11px sans-serif'; ctx.fillText('第 ' + nv + ' 层是' + VALUE_FLOORS[(nv / 10 - 1) % 8][1] + VALUE_FLOORS[(nv / 10 - 1) % 8][0] + '层', W - 14, 62); }
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  camY += (camT - camY) * .1;
+  if (autoMode && state === 'play' && now - lastAuto > 170) { lastAuto = now; perfectDrop(); setAuto(autoMode); }
+  draw(dt); requestAnimationFrame(loop);
+}
+// 同事动态 + 全公司楼层在长高
+setInterval(() => {
+  if (state !== 'over') companyH += Math.floor(Math.random() * 3);
+  const m = MATES[Math.floor(Math.random() * MATES.length)], acts = ['刚盖了 23 层', '点亮了「信任第一层」', '连续完美 ×12', '帮楼封顶了', '被紧急需求层砸了', '一口气盖到了 50 层'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 1500);
+newGame(); requestAnimationFrame(loop);
+</script></body></html>

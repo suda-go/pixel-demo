@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>拆一台小米(螺丝拧拧乐)</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:#eef1f5;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #info{font-size:13px;color:#456;margin:2px 0}
+  #lvls{display:flex;justify-content:center;gap:4px;margin:4px 0}
+  #lvls span{font-size:12px;padding:3px 8px;border-radius:10px;background:#dde3ea;color:#556}
+  #lvls span.on{background:#ff6900;color:#fff}
+  #wrap{width:min(360px,94vw);margin:4px auto}
+  canvas{width:100%;display:block;border-radius:16px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #c5ccd6;background:#fff}
+  .bar button{font-size:13px;padding:6px 10px;margin:2px;border-radius:16px;border:1px solid #b8c4d0;background:#fff;cursor:pointer}
+  .bar button:disabled{opacity:.35}
+  .bar button.act{background:#ff6900;color:#fff}
+  #dev{font-size:12px;margin:6px auto;padding:6px;background:#fff;border:1px dashed #bbb;border-radius:10px;width:min(380px,96vw)}
+  #dstat{color:#888;margin-top:2px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(350px,92vw);line-height:1.6;animation:zoom .35s;max-height:90vh;overflow:auto}
+  #ov .stars{font-size:30px;letter-spacing:4px}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  .parts{text-align:left;font-size:12px;background:#f7f7f7;border-radius:10px;padding:6px 10px;margin:6px 0}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🪛 拆一台小米</h3>
+<div id="lvls"></div>
+<div id="info"></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div class="bar">
+  <button id="p_slot">➕ 加一格 <b></b></button>
+  <button id="p_driver">🪛 万能起子 <b></b></button>
+  <button id="p_retry">🔄 重来本关</button>
+</div>
+<div style="font-size:12px;color:#667;max-width:380px;margin:4px auto">点没被压住的螺丝拧下来。同色螺丝进上方同色工具盒,没有对应盒子就进下方暂存格,暂存格满了就失败。<br>零件上的螺丝拧光,零件就会掉下来。进暂存格的次数越少,星星越多。</div>
+<div id="dev">🛠 演示模式:
+  <button id="d1">🤖 自动拧一颗</button>
+  <button id="d2">⏩ 自动拆完本关</button>
+  <button id="d3">🏁 自动通关全部</button>
+  <button id="d4">⚡ 直接看结算</button>
+  <button id="d0">⏹ 停止</button>
+  <div id="dstat">自动模式优先拧和工具盒同色的螺丝,必要时直接拆被压住的。</div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+const COL = {r: '#e53935', b: '#1e88e5', y: '#fbc02d', g: '#43a047', p: '#8e24aa'}, CK = Object.keys(COL);
+const CN = {r: '红', b: '蓝', y: '黄', g: '绿', p: '紫'};
+
+// ---------- 关卡:零件从下到上排列 [名称, 中心x, 中心y, 宽, 高, 旋转, 颜色, 一句话] ----------
+const LEVELS = [
+  {name: '小米手机', icon: '📱', colors: 3, outline: {t: 'rr', x: 92, y: 104, w: 176, h: 392, r: 28}, plates: [
+    ['主板', 180, 230, 140, 130, 0, '#81c784', '工程师思维:几百个元器件,挤在一张小板子上'],
+    ['电池', 180, 375, 140, 150, 0, '#90a4ae', '坚韧乐观:电量见底,也要撑到充上电'],
+    ['摄像头模组', 140, 160, 74, 70, 0, '#4fc3f7', '和用户交朋友:帮用户留住重要的瞬间'],
+    ['扬声器', 180, 458, 120, 34, 0, '#ce93d8', '共创共识:声音要让每个人都听清'],
+    ['后盖下半', 180, 375, 166, 200, .04, '#ffb74d', '主人翁精神:最外面那一层,我来守'],
+    ['后盖上半', 180, 195, 166, 160, -.05, '#ff8a65', '结果导向:用户第一眼看到的就是它']]},
+  {name: '扫地机器人', icon: '🤖', colors: 4, outline: {t: 'c', x: 180, y: 300, r: 168}, plates: [
+    ['电池', 180, 335, 170, 60, -.08, '#90a4ae', '坚韧乐观:扫完一屋子,自己回去充电'],
+    ['主板', 180, 260, 150, 100, .06, '#81c784', '工程师思维:用算法规划每一条路线'],
+    ['左轮', 82, 300, 40, 110, 0, '#757575', '持续成长:越过门槛,一点点往前'],
+    ['右轮', 278, 300, 40, 110, 0, '#757575', '持续成长:两个轮子,一起才能走直'],
+    ['边刷', 112, 410, 62, 62, .6, '#ffd54f', '主人翁精神:墙角的灰,也是我的事'],
+    ['尘盒', 195, 405, 130, 64, 0, '#4dd0e1', '结果导向:扫了多少,倒出来看得见'],
+    ['激光雷达', 180, 180, 78, 78, .78, '#ba68c8', '信任第一:看清周围,才敢放心往前跑'],
+    ['顶盖左', 125, 295, 120, 236, .05, '#ffcc80', '和用户交朋友:安静、好看,放在客厅不突兀'],
+    ['顶盖右', 238, 295, 120, 236, -.05, '#ffab91', '共创共识:两半顶盖严丝合缝']]},
+  {name: '小米 SU7', icon: '🚗', colors: 5, outline: {t: 'rr', x: 100, y: 104, w: 160, h: 400, r: 60}, plates: [
+    ['电池包', 180, 315, 110, 250, 0, '#90a4ae', '坚韧乐观:跑得远,靠的是一块块电芯'],
+    ['电机', 180, 160, 90, 60, .1, '#81c784', '工程师思维:每一转都算得清清楚楚'],
+    ['座椅', 180, 275, 100, 70, -.1, '#a1887f', '和用户交朋友:坐得舒服,才愿意多开一会'],
+    ['中控屏', 180, 215, 84, 34, 0, '#4fc3f7', '信任第一:信息透明,一眼看清'],
+    ['前轮左', 108, 175, 38, 74, 0, '#424242', '持续成长:每一公里都是新路'],
+    ['前轮右', 252, 175, 38, 74, 0, '#424242', '持续成长:方向对了,就不怕路远'],
+    ['后轮左', 108, 425, 38, 74, 0, '#424242', '共创共识:四个轮子一起使劲'],
+    ['后轮右', 252, 425, 38, 74, 0, '#424242', '共创共识:少一个都跑不起来'],
+    ['引擎盖', 180, 168, 140, 116, .03, '#ff8a65', '结果导向:打开盖子,看真东西'],
+    ['车顶', 180, 305, 132, 140, -.03, '#ffb74d', '主人翁精神:风雨来了,先顶上'],
+    ['后备箱', 180, 440, 140, 92, .02, '#ff7043', '主人翁精神:装得下全家人的行李']]}
+];
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  screw: () => { tone(900, .05, 'square', .04, 1400); setTimeout(() => tone(1200, .05, 'square', .03, 1800), 50); },
+  box: () => [660, 880, 1100].forEach((f, i) => setTimeout(() => tone(f, .1, 'triangle', .08), i * 70)),
+  fall: () => tone(300, .35, 'triangle', .1, 90),
+  no: () => tone(150, .12, 'square', .05),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'triangle', .1), i * 110)),
+  lose: () => tone(260, .5, 'sawtooth', .1, 70)
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- 状态 ----------
+let lvl = 0, L, plates, screws, boxes, queue, buffer, slots, flying, fallen, bufUses, props, driver, over, revived, stars = [], results = [];
+const SR = 11, BOX_Y = 46, BUF_Y = 548;
+function load(i) {
+  lvl = i; L = LEVELS[i]; const rng = mulberry32(20250 + i * 7);
+  plates = L.plates.map((p, z) => ({name: p[0], cx: p[1], cy: p[2], w: p[3], h: p[4], rot: p[5], c: p[6], line: p[7], z, holes: [], fall: null}));
+  screws = [];
+  const tryAdd = (p, force) => {
+    for (let k = 0; k < 80; k++) {
+      const lx = (rng() - .5) * Math.max(0, p.w - 28), ly = (rng() - .5) * Math.max(0, p.h - 28);
+      const x = p.cx + lx * Math.cos(p.rot) - ly * Math.sin(p.rot), y = p.cy + lx * Math.sin(p.rot) + ly * Math.cos(p.rot);
+      const minD = force && k > 40 ? 14 : 27;
+      if (screws.some(s => Math.hypot(s.x - x, s.y - y) < minD)) continue;
+      const s = {x, y, p, id: screws.length}; screws.push(s); p.holes.push([x, y]); return true;
+    }
+    if (force) { const s = {x: p.cx, y: p.cy, p, id: screws.length}; screws.push(s); p.holes.push([p.cx, p.cy]); return true; }
+    return false;
+  };
+  plates.forEach(p => { const n = Math.max(1, Math.min(4, Math.round(p.w * p.h / 6500) + 1)); for (let i = 0; i < n; i++) tryAdd(p); if (!p.holes.length) tryAdd(p, true); });
+  const big = [...plates].sort((a, b) => b.w * b.h - a.w * a.h);
+  let bi = 0; while (screws.length % 3) { tryAdd(big[bi % big.length], bi >= big.length); bi++; }
+  // 颜色:每种颜色都是 3 的倍数
+  const cols = screws.map((_, i) => CK[Math.floor(i / 3) % L.colors]);
+  for (let i = cols.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+  screws.forEach((s, i) => s.c = cols[i]);
+  // 工具盒顺序:大致按从上往下能拧到的顺序
+  const cnt = {}; queue = [];
+  [...screws].sort((a, b) => b.p.z - a.p.z || rng() - .5).forEach(s => { cnt[s.c] = (cnt[s.c] || 0) + 1; if (cnt[s.c] % 3 === 0) queue.push(s.c); });
+  boxes = [newBox(), newBox()];
+  buffer = []; slots = 5; flying = []; fallen = []; bufUses = 0; props = {slot: 1, driver: 1}; driver = false; over = false; revived = false;
+  close(); renderUI();
+}
+function newBox() { return queue.length ? {c: queue.shift(), holes: [], done: 0, enter: performance.now()} : null; }
+function renderUI() {
+  $('lvls').innerHTML = LEVELS.map((x, i) => `<span class="${i === lvl ? 'on' : ''}">${x.icon} ${x.name}${stars[i] ? ' ' + '⭐'.repeat(stars[i]) : ''}</span>`).join('');
+  const left = screws.filter(s => !s.gone).length;
+  $('info').textContent = `第 ${lvl + 1} 关 · ${L.icon} ${L.name} · 剩余螺丝 ${left} · 进暂存格 ${bufUses} 次`;
+  $('p_slot').querySelector('b').textContent = props.slot; $('p_slot').disabled = !props.slot || slots >= 7;
+  $('p_driver').querySelector('b').textContent = props.driver; $('p_driver').disabled = !props.driver && !driver; $('p_driver').classList.toggle('act', driver);
+}
+
+// ---------- 几何 ----------
+function inPlate(q, x, y, m) {
+  const dx = x - q.cx, dy = y - q.cy, c = Math.cos(q.rot), s = Math.sin(q.rot);
+  return Math.abs(dx * c + dy * s) < q.w / 2 + m && Math.abs(-dx * s + dy * c) < q.h / 2 + m;
+}
+function coverOf(s) { return plates.filter(q => !q.fall && q.z > s.p.z && inPlate(q, s.x, s.y, 6)).sort((a, b) => b.z - a.z)[0]; }
+function boxPos(i) { return [i === 0 ? 92 : 268, BOX_Y]; }
+function holePos(i, k) { const [x, y] = boxPos(i); return [x - 36 + k * 36, y + 6]; }
+function bufPos(k) { const w = slots * 42; return [W / 2 - w / 2 + 21 + k * 42, BUF_Y]; }
+
+// ---------- 拧螺丝 ----------
+function take(s, cheat) {
+  const now = performance.now(), from = [s.x, s.y];
+  s.gone = true; sfx.screw();
+  const bi = boxes.findIndex(b => b && !b.done && b.c === s.c && b.holes.length < 3);
+  let to;
+  if (bi >= 0) { const b = boxes[bi]; to = holePos(bi, b.holes.length); b.holes.push(now + 260); if (b.holes.length === 3) b.done = now + 260; }
+  else if (buffer.length < slots) { buffer.push({c: s.c, at: now + 260}); to = bufPos(buffer.length - 1); bufUses++; }
+  flying.push({x0: from[0], y0: from[1], x1: to[0], y1: to[1], c: s.c, t0: now});
+  const p = s.p;
+  if (!screws.some(o => o.p === p && !o.gone)) setTimeout(() => dropPlate(p), 180);
+  renderUI();
+}
+function dropPlate(p) {
+  if (p.fall) return;
+  p.fall = {y: 0, vy: -80, vr: (Math.random() - .5) * 3, r: 0, vx: (Math.random() - .5) * 120, x: 0};
+  fallen.push(p); sfx.fall(); toast('拆下「' + p.name + '」:' + p.line);
+}
+function clickAt(x, y) {
+  if (over || autoMode) return;
+  const s = screws.filter(s => !s.gone && Math.hypot(s.x - x, s.y - y) < 16).sort((a, b) => b.p.z - a.p.z)[0];
+  if (!s) return;
+  const cov = coverOf(s);
+  if (cov && !driver) { sfx.no(); toast('被「' + cov.name + '」压住了,先拆上面的'); return; }
+  if (!canPlace(s)) { sfx.no(); toast('没有地方放了'); return; }
+  if (cov && driver) { driver = false; props.driver--; toast('🪛 万能起子:直接拧下被压住的螺丝'); }
+  take(s);
+}
+const canPlace = s => boxes.some(b => b && !b.done && b.c === s.c && b.holes.length < 3) || buffer.length < slots;
+cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); clickAt((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); });
+
+// ---------- 每帧逻辑:工具盒满了换新盒,暂存格自动归位 ----------
+function update(now) {
+  boxes.forEach((b, i) => {
+    if (b && b.done && now - b.done > 380) {
+      sfx.box(); boxes[i] = newBox(); renderUI();
+    }
+  });
+  // 暂存格里同色的螺丝自动进盒
+  boxes.forEach((b, i) => {
+    if (!b || b.done) return;
+    for (let k = 0; k < buffer.length && b.holes.length < 3; k++) if (buffer[k].c === b.c && now >= buffer[k].at) {
+      const [fx, fy] = bufPos(k); buffer.splice(k, 1); k--;
+      const to = holePos(i, b.holes.length); b.holes.push(now + 260); flying.push({x0: fx, y0: fy, x1: to[0], y1: to[1], c: b.c, t0: now});
+      if (b.holes.length === 3) b.done = now + 260;
+    }
+  });
+  flying = flying.filter(f => now - f.t0 < 260);
+  plates.forEach(p => { if (p.fall) { const f = p.fall; f.vy += 1400 / 60; f.y += f.vy / 60; f.x += f.vx / 60; f.r += f.vr / 60; } });
+  if (over) return;
+  const busy = flying.length || boxes.some(b => b && b.done);
+  if (busy) return;
+  if (screws.every(s => s.gone) && plates.every(p => p.fall && p.fall.y > 700)) return win();
+  if (buffer.length >= slots && !screws.some(s => !s.gone && boxes.some(b => b && b.c === s.c && b.holes.length < 3) && !coverOf(s))) return lose();
+}
+
+// ---------- 道具 ----------
+$('p_slot').onclick = () => { if (!props.slot || slots >= 7 || over) return; props.slot--; slots++; toast('➕ 暂存格 +1'); renderUI(); };
+$('p_driver').onclick = () => { if (over) return; if (driver) { driver = false; renderUI(); return; } if (!props.driver) return; driver = true; toast('🪛 点一颗被压住的螺丝'); renderUI(); };
+$('p_retry').onclick = () => { setAuto(null); load(lvl); };
+
+// ---------- 结束 ----------
+function win() {
+  over = true; sfx.win();
+  const st = bufUses <= 2 ? 3 : bufUses <= 6 ? 2 : 1; stars[lvl] = Math.max(stars[lvl] || 0, st); results[lvl] = {bufUses};
+  renderUI();
+  const last = lvl === LEVELS.length - 1;
+  open(`<div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div>
+    <h3 style="margin:2px 0">${L.icon} ${L.name} 拆解完成!</h3>
+    共拆下 ${screws.length} 颗螺丝、${plates.length} 个零件,进暂存格 ${bufUses} 次<br>
+    <div class="parts"><b>🔧 零件图鉴</b><br>${plates.slice().reverse().map(p => `<span style="color:${p.c}">■</span> <b>${p.name}</b> ${p.line}`).join('<br>')}</div>
+    ${st < 3 ? '<span style="font-size:12px;color:#888">进暂存格不超过 2 次可以拿 3 星</span><br>' : ''}
+    <button id="nx">${last ? '查看总成绩' : '下一台:' + LEVELS[lvl + 1].icon + ' ' + LEVELS[lvl + 1].name}</button><button id="rp" class="g">再拆一次</button>`);
+  $('nx').onclick = () => last ? final() : load(lvl + 1);
+  $('rp').onclick = () => load(lvl);
+  if (autoMode === 'all') setTimeout(() => { if (autoMode === 'all') last ? (setAuto(null), final()) : load(lvl + 1); }, 1600);
+  if (autoMode === 'level') setAuto(null);
+}
+function lose() {
+  over = true; sfx.lose();
+  open(`<h3 style="margin-top:0">😵 暂存格满了</h3>${L.name}还剩 ${screws.filter(s => !s.gone).length} 颗螺丝<br>
+    <span style="font-size:13px;color:#888">提示:先拧和工具盒同色的螺丝,少往暂存格放</span><br>
+    ${revived ? '' : '<button id="rv">🙋 找同事帮忙(暂存格 +2)</button>'}<button id="rt" class="${revived ? '' : 'g'}">重来本关</button>`);
+  if (!revived) $('rv').onclick = () => { revived = true; slots = Math.min(7, slots + 2); over = false; close(); toast('🙋 同事借了你 2 个格子'); renderUI(); };
+  $('rt').onclick = () => load(lvl);
+}
+function final() {
+  const total = stars.reduce((a, b) => a + (b || 0), 0);
+  const title = total >= 9 ? '🔧 拆解大师' : total >= 6 ? '🧠 动手派工程师' : '🪛 拆机学徒';
+  open(`<h3 style="margin-top:0">🎉 三台全部拆完</h3>
+    ${LEVELS.map((x, i) => `${x.icon} ${x.name} ${stars[i] ? '⭐'.repeat(stars[i]) : '未完成'}`).join('<br>')}<br>
+    共 <b style="font-size:22px;color:#ff6900">${total}</b> / 9 星 · 称号:<b>${title}</b><br>
+    打败了 ${Math.min(99, 40 + total * 6)}% 的同事(演示数据)<br>
+    <button id="ps">🖼 生成战报海报</button><button id="ag" class="g">从第一台再来</button>`);
+  $('ps').onclick = () => poster(total, title);
+  $('ag').onclick = () => { stars = []; results = []; load(0); };
+}
+function poster(total, title) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 760; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 760); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 760);
+  g.fillStyle = '#fff'; g.fillRect(40, 150, 460, 540);
+  g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText('拆一台小米 · 战报', 270, 85);
+  g.font = '22px sans-serif'; g.fillText(title, 270, 125);
+  LEVELS.forEach((x, i) => {
+    const y = 230 + i * 130; g.font = '64px serif'; g.fillStyle = '#333'; g.fillText(x.icon, 150, y + 20);
+    g.textAlign = 'left'; g.font = 'bold 28px sans-serif'; g.fillText(x.name, 210, y); g.font = '24px sans-serif'; g.fillStyle = '#666';
+    g.fillText(stars[i] ? '⭐'.repeat(stars[i]) + '  拆下 ' + x.plates.length + ' 个零件' : '未完成', 210, y + 38); g.textAlign = 'center';
+  });
+  g.fillStyle = '#ff6900'; g.font = 'bold 40px sans-serif'; g.fillText(total + ' / 9 星', 270, 640);
+  g.fillStyle = '#fff'; g.font = '22px sans-serif'; g.fillText('你能拆得更干净吗?来挑战我', 270, 730);
+  const a = document.createElement('a'); a.download = '拆一台小米战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+
+// ---------- 演示模式 ----------
+let autoMode = null, lastAuto = 0, cheatTold = false;
+function setAuto(m) { autoMode = m; $('dstat').textContent = m === 'all' ? '自动通关中……' : m === 'level' ? '自动拆本关中……' : '自动模式优先拧和工具盒同色的螺丝,必要时直接拆被压住的。'; }
+function autoPick() {
+  const want = boxes.filter(b => b && !b.done && b.holes.length < 3).map(b => b.c);
+  if (!want.length) return false;
+  const live = screws.filter(s => !s.gone && want.includes(s.c));
+  let s = live.filter(s => !coverOf(s)).sort((a, b) => b.p.z - a.p.z)[0];
+  if (!s) { s = live.sort((a, b) => b.p.z - a.p.z)[0]; if (s && !cheatTold) { cheatTold = true; toast('演示模式:直接拆被压住的螺丝'); } }
+  if (!s) return false;
+  take(s); return true;
+}
+$('d1').onclick = () => { if (over) return; setAuto(null); autoPick(); };
+$('d2').onclick = () => { if (over) load(lvl); setAuto('level'); };
+$('d3').onclick = () => { if (over) load(lvl); setAuto('all'); };
+$('d4').onclick = () => { setAuto(null); stars = LEVELS.map(() => 3); renderUI(); close(); final(); };
+$('d0').onclick = () => setAuto(null);
+
+// ---------- 绘制 ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawScrew(x, y, c, dim, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(1.5, 2.5, SR, 0, 6.29); ctx.fill();
+  const g = ctx.createRadialGradient(-3, -4, 1, 0, 0, SR); g.addColorStop(0, '#fff'); g.addColorStop(.35, COL[c]); g.addColorStop(1, COL[c]);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, SR, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.moveTo(0, -5); ctx.lineTo(0, 5); ctx.stroke();
+  if (dim) { ctx.fillStyle = 'rgba(40,40,40,.35)'; ctx.beginPath(); ctx.arc(0, 0, SR, 0, 6.29); ctx.fill(); }
+  ctx.restore();
+}
+function draw(now) {
+  ctx.fillStyle = '#f6f8fb'; ctx.fillRect(0, 0, W, H);
+  // 工具盒区
+  ctx.fillStyle = '#e3e8ef'; ctx.fillRect(0, 0, W, 92);
+  boxes.forEach((b, i) => {
+    const [x, y] = boxPos(i);
+    if (!b) { ctx.fillStyle = '#cfd6df'; rr(x - 62, y - 26, 124, 56, 12); ctx.fill(); ctx.fillStyle = '#889'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('没有更多工具盒', x, y + 6); return; }
+    const k = Math.min(1, (now - b.enter) / 250), off = b.done && now > b.done ? Math.min(1, (now - b.done) / 380) * 120 : 0;
+    ctx.save(); ctx.translate(0, -off + (1 - k) * -60); ctx.globalAlpha = 1 - off / 140;
+    ctx.fillStyle = COL[b.c]; rr(x - 62, y - 26, 124, 56, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(CN[b.c] + '色工具盒', x, y - 12);
+    for (let h = 0; h < 3; h++) {
+      const [hx, hy] = holePos(i, h); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(hx, hy, SR, 0, 6.29); ctx.fill();
+      if (b.holes[h] && now >= b.holes[h]) drawScrew(hx, hy, b.c);
+    }
+    ctx.restore();
+  });
+  ctx.fillStyle = '#667'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('后面还有 ' + queue.length + ' 个盒子', W / 2, 86);
+  queue.slice(0, 6).forEach((c, i) => { ctx.fillStyle = COL[c]; ctx.beginPath(); ctx.arc(W / 2 - 30 + i * 12, 20, 4, 0, 6.29); ctx.fill(); });
+  // 产品轮廓
+  const o = L.outline; ctx.strokeStyle = '#c9d2dc'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.fillStyle = '#eef2f6';
+  if (o.t === 'rr') { rr(o.x, o.y, o.w, o.h, o.r); ctx.fill(); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill(); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const rest = plates.filter(p => !p.fall).length;
+  ctx.fillStyle = rest ? '#c0cad5' : '#43a047'; ctx.font = 'bold 18px sans-serif'; ctx.fillText(rest ? L.icon + ' ' + L.name : '✓ 拆解完成', 180, 300);
+  // 零件 + 螺丝(从下往上画,上层半透明压住下层)
+  plates.forEach(p => {
+    if (p.fall && p.fall.y > 800) return;
+    ctx.save(); const f = p.fall;
+    ctx.translate(p.cx + (f ? f.x : 0), p.cy + (f ? f.y : 0)); ctx.rotate(p.rot + (f ? f.r : 0));
+    ctx.globalAlpha = .9; ctx.fillStyle = p.c; rr(-p.w / 2, -p.h / 2, p.w, p.h, 10); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.name, 0, p.h / 2 - 10 > 10 ? p.h / 2 - 11 : 0); ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+    // 螺丝孔
+    if (!f) p.holes.forEach(([x, y]) => { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.arc(x, y, SR + 1, 0, 6.29); ctx.fill(); });
+    if (!f) screws.forEach(s => { if (s.p === p && !s.gone) drawScrew(s.x, s.y, s.c, false); });
+  });
+  // 可拧的螺丝闪一下
+  const pulse = .5 + .5 * Math.sin(now / 250);
+  screws.forEach(s => { if (!s.gone && !s.p.fall && !coverOf(s)) { ctx.strokeStyle = `rgba(255,255,255,${.4 + pulse * .5})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, SR + 3, 0, 6.29); ctx.stroke(); } });
+  if (driver) { ctx.fillStyle = 'rgba(255,105,0,.08)'; ctx.fillRect(0, 92, W, 420); ctx.fillStyle = '#ff6900'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🪛 点一颗被压住的螺丝', W / 2, 112); }
+  // 暂存格
+  ctx.fillStyle = '#e3e8ef'; ctx.fillRect(0, 516, W, 84);
+  ctx.fillStyle = buffer.length >= slots - 1 ? '#e53935' : '#667'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('暂存格 ' + buffer.length + ' / ' + slots + (buffer.length >= slots - 1 ? ' · 快满了!' : ''), W / 2, 528);
+  for (let k = 0; k < slots; k++) {
+    const [x, y] = bufPos(k); ctx.fillStyle = '#cfd6df'; ctx.beginPath(); ctx.arc(x, y, SR + 5, 0, 6.29); ctx.fill();
+    if (buffer[k] && now >= buffer[k].at) drawScrew(x, y, buffer[k].c);
+  }
+  // 飞行中的螺丝
+  flying.forEach(f => { const k = Math.min(1, (now - f.t0) / 260), e = 1 - (1 - k) * (1 - k); drawScrew(f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * k) * 40, f.c, false, k * 12); });
+}
+
+// ---------- 主循环 ----------
+function loop(now) {
+  update(now);
+  if (autoMode && !over && now - lastAuto > 200 && !boxes.some(b => b && b.done)) { lastAuto = now; autoPick(); }
+  draw(now); requestAnimationFrame(loop);
+}
+load(0); requestAnimationFrame(loop);
+</script></body></html>
