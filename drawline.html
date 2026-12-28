@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>画线护用户</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:#eef3f8;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #sub{font-size:12px;color:#667}
+  #wrap{width:min(360px,94vw);margin:6px auto}
+  canvas{width:100%;display:block;border-radius:16px;touch-action:none;cursor:crosshair;box-shadow:0 6px 0 #c5d0db;background:#fff}
+  #bar button{font-size:13px;padding:6px 10px;margin:3px;border-radius:16px;border:1px solid #b8c6d4;background:#fff;cursor:pointer}
+  #lvls{display:flex;justify-content:center;gap:4px;margin:6px 0}
+  #lvls span{width:46px;font-size:11px;padding:3px 0;border-radius:8px;background:#dde5ee;color:#556}
+  #lvls span.on{background:#ff6900;color:#fff}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 22px;width:min(340px,90vw);line-height:1.7;animation:zoom .35s}
+  #ov .stars{font-size:32px;letter-spacing:4px}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.05)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>✏️ 画线护用户</h3>
+<div id="sub">一笔画出保护线,挡住 Bug 10 秒。墨水用得越少,星星越多。</div>
+<div id="lvls"></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="retry">🔄 重画本关</button>
+  <button id="skip">⏭ 跳过本关(演示用)</button>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 560, FLOOR = 520, dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+
+// ---------- 关卡 ----------
+// users: 要保护的人;hive: Bug 窝;rects: 墙和台子;ink: 墨水上限(像素长度)
+const LEVELS = [
+  {name: '第一位用户', users: [{x: 180, y: 502, n: '用户'}], hive: {x: 70, y: 130}, rects: [], ink: 560, n: 12, bugs: ['🐛'],
+   v: '和用户交朋友', q: '先挡住用户最在意的问题,再谈其他。'},
+  {name: '悬空的用户', users: [{x: 180, y: 312, n: '用户'}], hive: {x: 300, y: 470}, rects: [[120, 330, 120, 16]], ink: 640, n: 14, bugs: ['🐛', '📢'],
+   v: '主人翁精神', q: '问题从哪个方向来都一样,看到了就接住。'},
+  {name: '一个都不能少', users: [{x: 80, y: 502, n: '用户'}, {x: 280, y: 502, n: '同事'}], hive: {x: 180, y: 110}, rects: [], ink: 780, n: 16, bugs: ['🐛', '🐌'],
+   v: '共创共识', q: '用户和同事都护住,一个人快,一群人远。'},
+  {name: 'Bug 就在头顶', users: [{x: 180, y: 502, n: '用户'}], hive: {x: 180, y: 270}, rects: [], ink: 460, n: 16, bugs: ['🐛', '🔥'],
+   v: '坚韧乐观', q: '故障就在眼前也不慌,先稳住,再解决。'},
+  {name: '最省的方案', users: [{x: 305, y: 502, n: '用户'}], hive: {x: 70, y: 470}, rects: [[240, 380, 14, 140]], ink: 320, n: 16, bugs: ['🐛', '📢', '🐌'],
+   v: '工程师思维', q: '先看结构再动手,最少的墨水解决问题。'}
+];
+const BUG_NAME = {'🐛': 'Bug', '📢': '弹窗广告', '🐌': '卡顿', '🔥': '线上故障'};
+
+// ---------- 声音 ----------
+let AC = null, muted = false, lastBonk = 0;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  bonk: () => { const n = performance.now(); if (n - lastBonk < 70) return; lastBonk = n; tone(260 + Math.random() * 120, .05, 'triangle', .06); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'triangle', .1), i * 110)),
+  lose: () => tone(300, .5, 'sawtooth', .1, 80),
+  tick: () => tone(900, .03, 'square', .03),
+  out: () => tone(180, .15, 'square', .05)
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 状态 ----------
+let lvl = 0, L, line, inkUsed, state, bugs, t0, spawned, fx, hitUser, stars = [], snaps = [], lastTick;
+const BR = 9, LW = 6, UR = 18;
+function load(i) {
+  lvl = i; L = LEVELS[i]; line = []; inkUsed = 0; state = 'draw'; bugs = []; fx = []; spawned = 0; hitUser = null; lastTick = 11;
+  renderLvls(); close();
+}
+function renderLvls() { $('lvls').innerHTML = LEVELS.map((x, i) => `<span class="${i === lvl ? 'on' : ''}">${stars[i] ? '⭐'.repeat(stars[i]) : '第 ' + (i + 1) + ' 关'}</span>`).join(''); }
+
+// ---------- 画线 ----------
+function pt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+function forbidden(x, y) {
+  if (L.users.some(u => Math.hypot(x - u.x, y - u.y) < 44)) return '离用户太近了,不能画在用户身上';
+  if (Math.hypot(x - L.hive.x, y - L.hive.y) < 42) return '不能画在 Bug 窝上';
+  return null;
+}
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'draw') return;
+  const [x, y] = pt(e), f = forbidden(x, y); if (f) { toast('🚫 ' + f); sfx.out(); return; }
+  cv.setPointerCapture(e.pointerId); state = 'drawing'; line = [[x, y]]; inkUsed = 0;
+});
+cv.addEventListener('pointermove', e => {
+  if (state !== 'drawing') return;
+  const [x, y] = pt(e), [px, py] = line[line.length - 1], d = Math.hypot(x - px, y - py);
+  if (d < 4) return;
+  const f = forbidden(x, y); if (f) { toast('🚫 ' + f); sfx.out(); return finish(); }
+  if (inkUsed + d > L.ink) { toast('墨水用完了'); return finish(); }
+  line.push([Math.max(0, Math.min(W, x)), Math.max(0, Math.min(FLOOR, y))]); inkUsed += d;
+});
+addEventListener('pointerup', () => { if (state === 'drawing') finish(); });
+function finish() {
+  if (line.length < 2) { state = 'draw'; line = []; return; }
+  state = 'run'; t0 = performance.now();
+}
+
+// ---------- 物理 ----------
+function closest(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+  return [ax + dx * t, ay + dy * t];
+}
+function pushOut(b, qx, qy, R, sound) {
+  let dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy);
+  if (d >= R) return;
+  if (d < .001) { dx = 0; dy = -1; d = 1; }
+  const nx = dx / d, ny = dy / d; b.x = qx + nx * R; b.y = qy + ny * R;
+  const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; if (sound) sfx.bonk(); }
+}
+function step(dt, now) {
+  const el = (now - t0) / 1000;
+  // 出 Bug
+  const want = Math.min(L.n, Math.floor(el / 1.4 * L.n) + 1);
+  while (spawned < want) {
+    const a = Math.random() * Math.PI * 2;
+    bugs.push({x: L.hive.x + Math.cos(a) * 6, y: L.hive.y + Math.sin(a) * 6, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, e: L.bugs[spawned % L.bugs.length], w: Math.random() * 6});
+    spawned++;
+  }
+  for (const b of bugs) {
+    if (b.dead) { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot = (b.rot || 0) + dt * 8; continue; }
+    // 追最近的人
+    let tu = L.users[0], best = 1e9; L.users.forEach(u => { const d = Math.hypot(u.x - b.x, u.y - b.y); if (d < best) { best = d; tu = u; } });
+    const dx = tu.x - b.x, dy = tu.y - b.y, d = Math.hypot(dx, dy) || 1;
+    b.w += dt * 5;
+    b.vx += (dx / d * 420 + Math.cos(b.w * 1.7) * 260 + (Math.random() - .5) * 300) * dt;
+    b.vy += (dy / d * 420 + Math.sin(b.w * 2.1) * 260 + (Math.random() - .5) * 300) * dt;
+    const sp = Math.hypot(b.vx, b.vy), mx = 230, mn = 110;
+    if (sp > mx) { b.vx *= mx / sp; b.vy *= mx / sp; } else if (sp < mn) { b.vx *= mn / sp; b.vy *= mn / sp; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    // 碰撞:保护线
+    const R = BR + LW / 2;
+    for (let i = 1; i < line.length; i++) { const [qx, qy] = closest(b.x, b.y, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]); pushOut(b, qx, qy, R, true); }
+    // 墙和台子
+    L.rects.forEach(([rx, ry, rw, rh]) => pushOut(b, Math.max(rx, Math.min(rx + rw, b.x)), Math.max(ry, Math.min(ry + rh, b.y)), BR, false));
+    // 边界
+    if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx); } if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx); }
+    if (b.y < BR) { b.y = BR; b.vy = Math.abs(b.vy); } if (b.y > FLOOR - BR) { b.y = FLOOR - BR; b.vy = -Math.abs(b.vy); }
+    // 撞到人
+    for (const u of L.users) if (Math.hypot(u.x - b.x, u.y - b.y) < UR + BR - 2) { hitUser = {u, b}; return lose(); }
+  }
+}
+
+// ---------- 胜负 ----------
+function win() {
+  state = 'win'; sfx.win();
+  bugs.forEach(b => { b.dead = true; b.vx = (Math.random() - .5) * 200; b.vy = -200 - Math.random() * 200; });
+  for (let i = 0; i < 60; i++) fx.push({x: W / 2, y: 200, vx: (Math.random() - .5) * 500, vy: -Math.random() * 400 - 100, c: ['#ff6900', '#ffb300', '#4caf50', '#2196f3', '#e91e63'][i % 5], life: 1.6});
+  const ratio = inkUsed / L.ink, st = ratio < .4 ? 3 : ratio < .7 ? 2 : 1;
+  stars[lvl] = Math.max(stars[lvl] || 0, st); renderLvls();
+  const beat = Math.round(Math.min(97, (1 - ratio) * 90 + 8));
+  setTimeout(() => {
+    draw(performance.now()); snaps[lvl] = cv.toDataURL('image/png');
+    const last = lvl === LEVELS.length - 1;
+    open(`<div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div>
+      <h3 style="margin:2px 0">「${L.name}」守住了!</h3>
+      用了 ${Math.round(ratio * 100)}% 的墨水,比 ${beat}% 的同事省(演示数据)<br>
+      <div style="background:#fff3e0;border-radius:10px;padding:6px 10px;margin:8px 0;font-size:13px">💡 <b>${L.v}</b>:${L.q}</div>
+      ${st < 3 ? '<span style="font-size:12px;color:#888">墨水用到 40% 以下可以拿 3 星</span><br>' : ''}
+      <button id="nx">${last ? '查看总成绩' : '下一关'}</button><button id="rp" class="g">再画一次</button>`);
+    $('nx').onclick = () => last ? final() : load(lvl + 1);
+    $('rp').onclick = () => load(lvl);
+  }, 1300);
+}
+function lose() {
+  state = 'lose'; sfx.lose();
+  const who = hitUser.u.n, what = BUG_NAME[hitUser.b.e];
+  setTimeout(() => {
+    open(`<h3 style="margin-top:0">😫 ${who}被${what}击中了</h3>
+      坚持了 ${((performance.now() - t0) / 1000).toFixed(1)} 秒,离 10 秒还差一点<br>
+      <span style="font-size:13px;color:#888">提示:${lvl === 4 ? '先观察墙的位置,只补缺口' : lvl === 1 ? 'Bug 会绕到台子下面再飞上来' : '保护线要和地面或墙连起来,别留缝'}</span><br>
+      <button id="rt">再画一次</button>`);
+    $('rt').onclick = () => load(lvl);
+  }, 700);
+}
+function final() {
+  const total = stars.reduce((a, b) => a + (b || 0), 0);
+  const title = total >= 15 ? '🛡 用户守护神' : total >= 11 ? '🧠 省墨工程师' : total >= 7 ? '✏️ 靠谱画手' : '🙂 用户的朋友';
+  open(`<h3 style="margin-top:0">🎉 五关全部完成</h3>
+    共获得 <b style="font-size:22px;color:#ff6900">${total}</b> / 15 颗星<br>称号:<b>${title}</b><br>
+    <span style="font-size:13px;color:#888">战报海报会带上你每一关的保护线截图</span><br>
+    <button id="ps">🖼 生成战报海报</button><button id="ag" class="g">从第一关再来</button>`);
+  $('ps').onclick = () => poster(total, title);
+  $('ag').onclick = () => { stars = []; snaps = []; load(0); };
+}
+function poster(total, title) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 900; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 900); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 900);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 42px sans-serif'; g.fillText('画线护用户 · 我的方案', 270, 70);
+  g.font = '24px sans-serif'; g.fillText(total + ' / 15 星 · ' + title, 270, 110);
+  const imgs = snaps.map(s => { const i = new Image(); i.src = s || ''; return i; });
+  let n = 0;
+  const done = () => {
+    if (++n < imgs.length) return;
+    imgs.forEach((im, i) => {
+      const x = 30 + (i % 3) * 165, y = 140 + Math.floor(i / 3) * 330;
+      g.fillStyle = '#fff'; g.fillRect(x, y, 150, 300);
+      if (snaps[i]) g.drawImage(im, x + 5, y + 5, 140, 218);
+      g.fillStyle = '#333'; g.font = 'bold 16px sans-serif'; g.fillText(LEVELS[i].name, x + 75, y + 250);
+      g.font = '18px sans-serif'; g.fillText(stars[i] ? '⭐'.repeat(stars[i]) : '未完成', x + 75, y + 280);
+    });
+    g.fillStyle = '#fff'; g.font = '22px sans-serif'; g.fillText('你能用更少的墨水吗?来挑战我', 270, 850);
+    const a = document.createElement('a'); a.download = '画线护用户战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+  };
+  imgs.forEach(im => { if (im.complete) done(); else { im.onload = done; im.onerror = done; } });
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+$('retry').onclick = () => load(lvl);
+$('skip').onclick = () => { stars[lvl] = stars[lvl] || 1; if (lvl < LEVELS.length - 1) load(lvl + 1); else { renderLvls(); final(); } };
+
+// ---------- 绘制 ----------
+function draw(now) {
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#f7fbff'); bg.addColorStop(1, '#e3ecf5'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // 地板
+  ctx.fillStyle = '#c8a27a'; ctx.fillRect(0, FLOOR, W, H - FLOOR); ctx.fillStyle = '#a7835d'; ctx.fillRect(0, FLOOR, W, 4);
+  // 墙和台子
+  L.rects.forEach(([x, y, w, h]) => { ctx.fillStyle = '#90a4ae'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#78909c'; ctx.fillRect(x, y + h - 3, w, 3); });
+  // 禁画区
+  if (state === 'draw' || state === 'drawing') {
+    ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(229,57,53,.5)'; ctx.fillStyle = 'rgba(229,57,53,.06)';
+    L.users.forEach(u => { ctx.beginPath(); ctx.arc(u.x, u.y, 44, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(L.hive.x, L.hive.y, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // Bug 窝
+  const {x: hx, y: hy} = L.hive;
+  ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.ellipse(hx, hy, 26, 22, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3e2723'; ctx.beginPath(); ctx.ellipse(hx, hy + 4, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Bug 窝', hx, hy - 8);
+  // 保护线
+  if (line.length > 1) {
+    ctx.strokeStyle = state === 'win' ? '#2e7d32' : '#263238'; ctx.lineWidth = LW; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); line.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+  }
+  // 人
+  L.users.forEach(u => {
+    let face = '😊';
+    if (state === 'run') { const near = bugs.some(b => !b.dead && Math.hypot(b.x - u.x, b.y - u.y) < 70); face = near ? '😰' : '🙂'; }
+    if (state === 'lose' && hitUser && hitUser.u === u) face = '😫';
+    if (state === 'win') face = '🥰';
+    ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(face, u.x, u.y);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#455a64'; ctx.textBaseline = 'alphabetic';
+    if (u.y + 30 < FLOOR) ctx.fillText(u.n, u.x, u.y + 32); else { ctx.fillStyle = '#fff'; ctx.fillText(u.n, u.x, FLOOR + 22); }
+    if (state === 'win') { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(u.x - 30, u.y - 58, 60, 22, 8) : ctx.rect(u.x - 30, u.y - 58, 60, 22); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#333'; ctx.font = '12px sans-serif'; ctx.fillText('谢谢你!', u.x, u.y - 43); }
+  });
+  // Bug
+  ctx.textBaseline = 'middle';
+  bugs.forEach(b => {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.dead ? b.rot : Math.sin(b.w * 3) * .3);
+    ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.fillText(b.e, 0, 0); ctx.restore();
+  });
+  ctx.textBaseline = 'alphabetic';
+  // 彩带
+  fx.forEach(f => { ctx.fillStyle = f.c; ctx.globalAlpha = Math.min(1, f.life); ctx.fillRect(f.x, f.y, 6, 10); ctx.globalAlpha = 1; });
+  // HUD
+  ctx.textAlign = 'left'; ctx.fillStyle = '#37474f'; ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('第 ' + (lvl + 1) + ' 关 · ' + L.name, 12, 24);
+  const ink = 1 - inkUsed / L.ink;
+  ctx.fillStyle = '#cfd8dc'; ctx.fillRect(12, 34, 140, 10); ctx.fillStyle = ink > .6 ? '#43a047' : ink > .3 ? '#fb8c00' : '#e53935'; ctx.fillRect(12, 34, 140 * ink, 10);
+  ctx.fillStyle = '#607d8b'; ctx.font = '11px sans-serif'; ctx.fillText('墨水 ' + Math.round(ink * 100) + '%', 158, 43);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#607d8b'; ctx.fillText('来袭:' + [...new Set(L.bugs)].map(e => e + BUG_NAME[e]).join(' '), W - 12, 24);
+  if (state === 'run' || state === 'lose') {
+    const left = Math.max(0, 10 - (now - t0) / 1000);
+    ctx.textAlign = 'center'; ctx.font = 'bold 54px sans-serif'; ctx.fillStyle = left < 3 ? 'rgba(67,160,71,.85)' : 'rgba(55,71,79,.25)';
+    ctx.fillText(Math.ceil(left), W / 2, 110);
+  }
+  if (state === 'draw') {
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(38,50,56,.75)'; ctx.font = 'bold 15px sans-serif';
+    ctx.fillText('按住拖动,一笔画出保护线', W / 2, 90); ctx.font = '12px sans-serif'; ctx.fillText('松手后 Bug 出动,坚持 10 秒', W / 2, 110);
+  }
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  if (state === 'run') {
+    for (let i = 0; i < 4 && state === 'run'; i++) step(dt / 4, now);
+    const left = 10 - (now - t0) / 1000;
+    if (state === 'run' && Math.ceil(left) < lastTick && left < 3.5) { lastTick = Math.ceil(left); sfx.tick(); }
+    if (state === 'run' && left <= 0) win();
+  } else if (state === 'win') step(dt, now);
+  fx = fx.filter(f => (f.life -= dt) > 0); fx.forEach(f => { f.vy += 600 * dt; f.x += f.vx * dt; f.y += f.vy * dt; });
+  draw(now); requestAnimationFrame(loop);
+}
+load(0); requestAnimationFrame(loop);
+</script></body></html>
