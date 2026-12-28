@@ -75,9 +75,9 @@ function newGame() {
   spawn(); state = 'play'; close();
 }
 const mine = () => floors.length - MATE_FLOORS;
-const top = () => floors[floors.length - 1];
+const topFloor = () => floors[floors.length - 1];
 function spawn() {
-  const n = mine() + 1, prev = top(), fromLeft = n % 2 === 1;
+  const n = mine() + 1, prev = topFloor(), fromLeft = n % 2 === 1;
   const rush = n > 12 && n % 10 !== 0 && Math.random() < .12;
   const speed = Math.min(430, 150 + n * 5) * (rush ? 1.5 : 1);
   block = {x: fromLeft ? -prev.w * .6 : W - prev.w * .4, w: prev.w, dir: fromLeft ? 1 : -1, speed, rush, value: n % 10 === 0 ? VALUE_FLOORS[(n / 10 - 1) % 8] : null};
@@ -87,7 +87,7 @@ function spawn() {
 // ---------- 放下 ----------
 function drop() {
   if (state !== 'play') return;
-  const prev = top(), b = block, n = mine() + 1;
+  const prev = topFloor(), b = block, n = mine() + 1;
   const l = Math.max(b.x, prev.x), r = Math.min(b.x + b.w, prev.x + prev.w), ov = r - l;
   if (ov <= 0) { debris.push({x: b.x, w: b.w, i: floors.length, vy: 0, vx: b.dir * 60, rot: 0, vr: b.dir * 2}); block = null; state = 'fall'; sfx.miss(); setTimeout(gameOver, 900); return; }
   let nx = l, nw = ov, perfect = Math.abs(b.x - prev.x) < 5;
@@ -171,13 +171,13 @@ function close() { $('ov').style.display = 'none'; }
 // ---------- 演示模式 ----------
 let autoMode = null, lastAuto = 0;
 function setAuto(m) { autoMode = m; $('dstat').textContent = m ? '自动盖楼中……(' + mine() + ' / ' + GOAL + ' 层)' : '自动模式每一层都完美对齐,大约 10 秒盖到 50 层。'; }
-function perfectDrop() { if (state !== 'play' || !block) return; block.x = top().x; drop(); }
+function perfectDrop() { if (state !== 'play' || !block) return; block.x = topFloor().x; drop(); }
 $('d1').onclick = () => { setAuto(null); if (state === 'over') newGame(); perfectDrop(); };
 $('d2').onclick = () => { if (state === 'over') newGame(); setAuto('all'); };
 $('d3').onclick = () => {
   setAuto(null); if (state !== 'play' && state !== 'topped') newGame();
   const m = muted; muted = true;
-  while (mine() < GOAL && state === 'play') { block.x = top().x; drop(); }
+  while (mine() < GOAL && state === 'play') { block.x = topFloor().x; drop(); }
   muted = m; close(); gameOver();
 };
 $('d0').onclick = () => setAuto(null);
@@ -221,7 +221,7 @@ function draw(dt) {
     block.x += block.dir * block.speed * dt;
     const lo = -block.w * .6, hi = W - block.w * .4; if (block.x < lo) { block.x = lo; block.dir = 1; } if (block.x > hi) { block.x = hi; block.dir = -1; }
     drawFloor({value: block.value, rush: block.rush}, floors.length, block.x, block.w);
-    const p = top(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(p.x, sy(floors.length) - 4); ctx.lineTo(p.x, sy(floors.length - 1)); ctx.moveTo(p.x + p.w, sy(floors.length) - 4); ctx.lineTo(p.x + p.w, sy(floors.length - 1)); ctx.stroke(); ctx.setLineDash([]);
+    const p = topFloor(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(p.x, sy(floors.length) - 4); ctx.lineTo(p.x, sy(floors.length - 1)); ctx.moveTo(p.x + p.w, sy(floors.length) - 4); ctx.lineTo(p.x + p.w, sy(floors.length - 1)); ctx.stroke(); ctx.setLineDash([]);
   }
   // 掉落的碎块
   debris.forEach(d => { d.vy += 1200 * dt; d.x += d.vx * dt; d.rot += d.vr * dt; d.y = (d.y || 0) + d.vy * dt; ctx.save(); ctx.translate(d.x + d.w / 2, sy(d.i) + BH / 2 + d.y); ctx.rotate(d.rot); ctx.fillStyle = 'rgba(255,138,101,.9)'; ctx.fillRect(-d.w / 2, -BH / 2, d.w, BH - 1); ctx.restore(); });
