@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抓工位物品 Demo(抓大鹅玩法)</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:10px;background:#f5f1ea;user-select:none}
+  h3{margin:6px}
+  #info{font-size:14px;margin:4px}
+  #pile{position:relative;width:380px;height:380px;margin:8px auto;background:#fff;border:3px solid #c9b79c;border-radius:14px;overflow:hidden;max-width:96vw}
+  .it{position:absolute;width:46px;height:46px;line-height:46px;font-size:28px;background:#fffdf7;border:2px solid #d9c9aa;border-radius:10px;box-shadow:0 2px 0 #cdbb98;cursor:pointer;transition:transform .12s}
+  .it:hover{transform:scale(1.12)}
+  #tray{display:flex;gap:4px;justify-content:center;margin:8px auto;padding:6px;background:#8d6e4a;border-radius:10px;width:fit-content}
+  .slot{width:46px;height:46px;line-height:46px;font-size:28px;background:#e8dcc4;border-radius:8px}
+  .slot.f{background:#fffdf7;animation:pop .15s}
+  @keyframes pop{from{transform:scale(.5)}to{transform:scale(1)}}
+  button{padding:6px 12px;margin:3px;cursor:pointer;border-radius:6px;border:1px solid #bbb;background:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:9}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:10}
+  #ov>div{background:#fff;border-radius:12px;padding:20px 28px;max-width:340px;line-height:1.7}
+  #task{display:inline-block;background:#fff3e0;border:1px solid #ff6900;border-radius:14px;padding:2px 12px;font-size:13px}
+</style></head><body>
+<h3>抓工位物品(抓大鹅玩法)</h3>
+<div id="info">第 <b id="lv">1</b> 关 &nbsp; 得分 <b id="sc">0</b> &nbsp; 连消 <b id="cb">0</b> &nbsp; 研发一队今日累计 <b id="sq">0</b></div>
+<div id="task"></div>
+<div id="pile"></div>
+<div id="tray"></div>
+<div>
+  <button id="b1">↩ 撤销</button><button id="b2">📤 移出 3 个</button><button id="b3">🔀 洗牌</button>
+</div>
+<div style="font-size:12px;color:#777">点击物品放进下方 7 格,3 个相同自动消除;7 格满了就失败。每个道具每关只能用一次。</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const TYPES = [
+  {e:'💳', n:'工牌', q:'主人翁精神:这事我来负责'},
+  {e:'☕', n:'咖啡', q:'坚韧乐观:再来一杯,继续冲'},
+  {e:'⌨️', n:'键盘', q:'工程师思维:用数据说话'},
+  {e:'🪴', n:'绿植', q:'持续成长:每天长一点'},
+  {e:'📋', n:'周报', q:'结果导向:看交付不看过程'},
+  {e:'🎧', n:'耳机', q:'和用户交朋友:先听用户怎么说'},
+  {e:'🤝', n:'握手', q:'信任第一:先信任,再协作'},
+  {e:'💡', n:'灯泡', q:'共创共识:一个人快,一群人远'}
+];
+const LEVELS = [{types: 4, sets: 2}, {types: 6, sets: 2}, {types: 8, sets: 2}]; // 每种物品 sets*3 个
+const $ = id => document.getElementById(id);
+let lvl = 0, score = 0, combo = 0, squad = 0, pile = [], tray = [], used = {}, last = null, locked = false, taskType = 0, taskNeed = 2, taskDone = false, zTop = 1;
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2000); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function place(it) { it.x = rnd(4, 380 - 46 - 10); it.y = rnd(4, 380 - 46 - 10); it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; it.el.style.zIndex = ++zTop; }
+function makeEl(it) {
+  const d = document.createElement('div'); d.className = 'it'; d.textContent = TYPES[it.t].e; it.el = d;
+  d.onclick = () => grab(it); $('pile').appendChild(d);
+}
+function startLevel() {
+  $('pile').innerHTML = ''; pile = []; tray = []; used = {}; last = null; locked = false; combo = 0; zTop = 1; taskDone = false;
+  const L = LEVELS[lvl], ts = TYPES.slice(0, L.types);
+  const list = []; ts.forEach((_, t) => { for (let i = 0; i < L.sets * 3; i++) list.push(t); });
+  list.sort(() => Math.random() - .5);
+  list.forEach(t => { const it = {t}; makeEl(it); place(it); pile.push(it); });
+  taskType = Math.floor(Math.random() * L.types); taskNeed = 2; taskCount = 0;
+  $('lv').textContent = lvl + 1; renderTask(); renderTray(); ['b1', 'b2', 'b3'].forEach(b => $(b).disabled = false); updateInfo();
+}
+let taskCount = 0;
+function renderTask() { $('task').textContent = '今日事项:消除 ' + taskNeed + ' 组 ' + TYPES[taskType].e + TYPES[taskType].n + '(' + taskCount + '/' + taskNeed + ')' + (taskDone ? ' ✅ +50' : ''); }
+function updateInfo() { $('sc').textContent = score; $('cb').textContent = combo; $('sq').textContent = squad; }
+function renderTray() {
+  $('tray').innerHTML = '';
+  for (let i = 0; i < 7; i++) { const d = document.createElement('div'); d.className = 'slot' + (tray[i] ? ' f' : ''); d.textContent = tray[i] ? TYPES[tray[i].t].e : ''; $('tray').appendChild(d); }
+}
+function grab(it) {
+  if (locked) return;
+  pile.splice(pile.indexOf(it), 1); it.el.remove();
+  // 插到同类物品旁边
+  let idx = -1; tray.forEach((s, i) => { if (s.t === it.t) idx = i; });
+  tray.splice(idx >= 0 ? idx + 1 : tray.length, 0, {t: it.t, from: it});
+  last = it; renderTray();
+  const same = tray.filter(s => s.t === it.t);
+  if (same.length >= 3) {
+    locked = true;
+    setTimeout(() => {
+      tray = tray.filter(s => s.t !== it.t); last = null; combo++;
+      const gain = 10 * combo; score += gain; squad += gain;
+      toast('「' + TYPES[it.t].n + '」' + TYPES[it.t].q + '  +' + gain);
+      if (it.t === taskType && !taskDone) { taskCount++; if (taskCount >= taskNeed) { taskDone = true; score += 50; squad += 50; toast('今日事项完成!+50'); } renderTask(); }
+      renderTray(); updateInfo(); locked = false; check();
+    }, 220);
+  } else { combo = 0; updateInfo(); check(); }
+}
+function check() {
+  if (locked) return;
+  if (!pile.length && !tray.length) return end(true);
+  if (tray.length >= 7) return end(false);
+}
+function end(win) {
+  locked = true; const last = lvl === LEVELS.length - 1;
+  $('obox').innerHTML = win
+    ? `<h3 style="margin-top:0">${last ? '全部通关!' : '过关!'}</h3>当前得分 ${score}<br>研发一队今日累计 ${squad} 分(假数据,仅演示)<br><br><button id="nx">${last ? '再玩一次' : '下一关'}</button>`
+    : `<h3 style="margin-top:0">格子满了</h3>得分 ${score}<br>小提示:先凑同类,再动其他。道具每关用一次。<br><br><button id="nx">重试本关</button>`;
+  $('ov').style.display = 'flex';
+  $('nx').onclick = () => { $('ov').style.display = 'none'; if (win) { if (last) { lvl = 0; score = 0; } else lvl++; } startLevel(); };
+}
+
+// 道具
+function use(k, f) { $('b' + k).onclick = () => { if (locked || used[k]) return; if (f() !== false) { used[k] = 1; $('b' + k).disabled = true; } }; }
+use(1, () => { // 撤销最后一次
+  if (!last || !tray.length) { toast('没有可撤销的物品'); return false; }
+  const i = tray.map(s => s.from).lastIndexOf(last); if (i < 0) return false;
+  tray.splice(i, 1); makeEl(last); place(last); pile.push(last); last = null; renderTray();
+});
+use(2, () => { // 移出最前面 3 个
+  if (!tray.length) { toast('格子是空的'); return false; }
+  tray.splice(0, 3).forEach(s => { makeEl(s.from); place(s.from); pile.push(s.from); }); renderTray();
+});
+use(3, () => { pile.forEach(place); });
+startLevel();
+</script></body></html>

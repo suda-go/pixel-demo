@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>合成大 Logo</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:linear-gradient(#fff6ea,#ffe2c4);min-height:100vh;user-select:none;-webkit-user-select:none}
+  h3{margin:4px 0}
+  #seed{font-size:12px;color:#a0683a}
+  #hud{display:flex;justify-content:center;align-items:center;gap:14px;font-size:14px;margin:4px 0}
+  #next{display:inline-block;width:34px;height:34px;line-height:34px;border-radius:50%;font-size:20px;vertical-align:middle}
+  #wrap{position:relative;width:min(360px,94vw);margin:0 auto}
+  canvas{width:100%;display:block;border-radius:0 0 16px 16px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #b07a45}
+  #chain{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;width:min(380px,96vw);margin:8px auto}
+  #chain span{width:30px;height:30px;line-height:30px;border-radius:50%;font-size:16px;background:#e8d5bd;filter:grayscale(1) opacity(.35);transition:all .3s}
+  #chain span.on{filter:none;background:#fff;box-shadow:0 0 0 2px #ff6900}
+  #props button{font-size:13px;padding:6px 10px;margin:2px;border-radius:16px;border:1px solid #d6a77a;background:#fff;cursor:pointer}
+  #props button:disabled{opacity:.35}
+  #props button.act{background:#ff6900;color:#fff}
+  #ticker{font-size:12px;color:#8a5a2e;height:18px;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #unlock{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:75}
+  #unlock>div{background:#fff;border-radius:18px;padding:16px 26px;animation:zoom .5s;max-width:300px}
+  #unlock .big{font-size:64px}
+  @keyframes zoom{from{transform:scale(.3);opacity:0}70%{transform:scale(1.08)}}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 24px;width:min(340px,90vw);line-height:1.7}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🍉 合成大 Logo</h3>
+<div id="seed"></div>
+<div id="hud"><span>得分 <b id="sc">0</b></span><span>最高 <b id="best">0</b></span><span>下一个 <span id="next"></span></span></div>
+<div id="wrap"><canvas id="c" width="360" height="580"></canvas></div>
+<div id="props">
+  <button id="p_hammer">🔨 敲掉一个 <b></b></button>
+  <button id="p_shake">📳 摇一摇 <b></b></button>
+</div>
+<div id="chain"></div>
+<div id="ticker"></div>
+<div style="font-size:12px;color:#a0683a">点击或拖动松手投放。两个相同的碰到一起会合成下一级,一路合成到小米 Logo。越过红线太久就结束。</div>
+<div id="toast"></div>
+<div id="unlock"><div id="ubox"></div></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+// ---------- 合成链:每一级对应一句价值观 ----------
+const L = [
+  {e:'💳', n:'工牌',   r:15,  c:'#ffe0b2', q:'入职第一天,一切从这里开始'},
+  {e:'☕', n:'咖啡',   r:21,  c:'#d7b899', q:'坚韧乐观:再来一杯,继续冲'},
+  {e:'⌨️', n:'键盘',   r:28,  c:'#cfd8dc', q:'工程师思维:用数据说话'},
+  {e:'🎧', n:'耳机',   r:35,  c:'#b3e5fc', q:'和用户交朋友:先听用户怎么说'},
+  {e:'💻', n:'电脑',   r:44,  c:'#c5cae9', q:'持续成长:每天学一点新东西'},
+  {e:'📋', n:'方案',   r:54,  c:'#fff59d', q:'共创共识:一个人快,一群人远'},
+  {e:'🤝', n:'团队',   r:64,  c:'#c8e6c9', q:'信任第一:先信任,再协作'},
+  {e:'🚀', n:'发布',   r:76,  c:'#ffccbc', q:'结果导向:看交付,不看过程'},
+  {e:'🏆', n:'奖杯',   r:88,  c:'#ffe082', q:'主人翁精神:这事我负责到底'},
+  {e:'🏢', n:'大楼',   r:102, c:'#b0bec5', q:'一群人,一起盖起来的'},
+  {e:'mi', n:'小米 Logo', r:118, c:'#ff6900', q:'合成终极形态!全员一起做到的', logo:true}
+];
+const W = 360, H = 580, LINE = 96, G = 1700;
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+
+// 每日种子:全公司今天的投放顺序相同
+const d = new Date(), SEED = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+$('seed').textContent = '今日种子 #' + SEED + ' · 全公司今天拿到的投放顺序相同';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  drop: () => tone(300, .08, 'triangle', .08, 200),
+  merge: lv => { tone(330 * Math.pow(1.12, lv), .12, 'sine', .13); setTimeout(() => tone(495 * Math.pow(1.12, lv), .14, 'sine', .1), 60); },
+  unlock: () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .1), i * 90)),
+  warn: () => tone(880, .06, 'square', .04),
+  over: () => tone(220, .6, 'sawtooth', .1, 80),
+  smash: () => tone(150, .2, 'square', .1, 60)
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 状态 ----------
+let balls = [], fx = [], rng, cur, nxt, aimX = W / 2, canDrop = true, over = false, paused = false;
+let score = 0, best = +(localStorage.getItem('mergeBest') || 0), maxLv = 0, combo = 0, lastMerge = 0, danger = 0, uid = 0, shakeT = 0;
+let props, mode = null, stats;
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+
+function newGame() {
+  balls = []; fx = []; rng = mulberry32(SEED); score = 0; maxLv = 0; combo = 0; danger = 0; over = false; paused = false; mode = null;
+  props = {hammer: 1, shake: 2}; stats = {merges: 0, maxCombo: 0, drops: 0, firsts: []};
+  cur = roll(); nxt = roll(); renderAll();
+}
+function roll() { const r = rng(); return r < .3 ? 0 : r < .55 ? 1 : r < .78 ? 2 : r < .93 ? 3 : 4; } // 只投放前 5 级
+
+function renderAll() {
+  $('sc').textContent = score; $('best').textContent = Math.max(best, score);
+  $('next').textContent = L[nxt].e === 'mi' ? 'mi' : L[nxt].e; $('next').style.background = L[nxt].c;
+  $('chain').innerHTML = L.map((x, i) => `<span class="${i <= maxLv ? 'on' : ''}" title="${x.n}" style="${x.logo && i <= maxLv ? 'background:#ff6900;color:#fff;font-weight:bold' : ''}">${x.e}</span>`).join('');
+  ['hammer', 'shake'].forEach(k => { const b = $('p_' + k); b.querySelector('b').textContent = props[k]; b.disabled = !props[k]; b.classList.toggle('act', mode === k); });
+}
+
+// ---------- 输入 ----------
+function toX(e) { const r = cv.getBoundingClientRect(), p = e.touches ? e.touches[0] || e.changedTouches[0] : e; return [(p.clientX - r.left) / r.width * W, (p.clientY - r.top) / r.height * H]; }
+cv.addEventListener('pointermove', e => { aimX = toX(e)[0]; });
+cv.addEventListener('pointerdown', e => { aimX = toX(e)[0]; });
+cv.addEventListener('pointerup', e => {
+  if (over || paused) return;
+  const [x, y] = toX(e);
+  if (mode === 'hammer') return smashAt(x, y);
+  drop(x);
+});
+function drop(x) {
+  if (!canDrop) return;
+  const r = L[cur].r; x = Math.max(r + 2, Math.min(W - r - 2, x));
+  balls.push({id: ++uid, lv: cur, x, y: 50, vx: 0, vy: 0, r, born: performance.now(), sc: 1});
+  stats.drops++; sfx.drop(); canDrop = false;
+  cur = nxt; nxt = roll(); renderAll();
+  setTimeout(() => canDrop = true, 450);
+}
+
+// ---------- 道具 ----------
+$('p_hammer').onclick = () => { if (!props.hammer || over) return; mode = mode === 'hammer' ? null : 'hammer'; renderAll(); if (mode) toast('🔨 点一个想敲掉的物品'); };
+function smashAt(x, y) {
+  const b = balls.find(b => (b.x - x) ** 2 + (b.y - y) ** 2 < b.r * b.r);
+  if (!b) return toast('没点中,再点一次');
+  balls.splice(balls.indexOf(b), 1); burst(b.x, b.y, b.r, '#999'); sfx.smash();
+  props.hammer--; mode = null; renderAll(); toast('🔨 敲掉了一个' + L[b.lv].n);
+}
+$('p_shake').onclick = () => {
+  if (!props.shake || over) return; props.shake--; shakeT = .4; renderAll();
+  balls.forEach(b => { b.vx += (Math.random() - .5) * 600; b.vy -= 300 + Math.random() * 300; });
+  tone(200, .3, 'triangle', .1, 500); toast('📳 摇一摇!');
+};
+
+// ---------- 物理 ----------
+function step(dt) {
+  for (const b of balls) {
+    b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < b.r) { b.x = b.r; b.vx *= -.3; }
+    if (b.x > W - b.r) { b.x = W - b.r; b.vx *= -.3; }
+    if (b.y > H - b.r) { b.y = H - b.r; b.vy *= -.2; b.vx *= .985; }
+  }
+  const merges = [], gone = new Set();
+  for (let it = 0; it < 3; it++) for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const a = balls[i], b = balls[j]; if (gone.has(a.id) || gone.has(b.id)) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r, d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    const dist = Math.sqrt(d2) || .01, nx = dx / dist, ny = dy / dist;
+    if (a.lv === b.lv) { gone.add(a.id); gone.add(b.id); merges.push([a, b]); continue; }
+    const ov = rr - dist, ma = a.r * a.r, mb = b.r * b.r, k = ov / (ma + mb);
+    a.x -= nx * k * mb; a.y -= ny * k * mb; b.x += nx * k * ma; b.y += ny * k * ma;
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rv < 0) { const imp = -(1.2) * rv / (1 / ma + 1 / mb); a.vx -= imp / ma * nx; a.vy -= imp / ma * ny; b.vx += imp / mb * nx; b.vy += imp / mb * ny; }
+  }
+  merges.forEach(([a, b]) => merge(a, b));
+}
+function merge(a, b) {
+  balls = balls.filter(x => x !== a && x !== b);
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, now = performance.now();
+  combo = now - lastMerge < 1200 ? combo + 1 : 1; lastMerge = now; stats.merges++; stats.maxCombo = Math.max(stats.maxCombo, combo);
+  if (a.lv === L.length - 1) { // 两个 Logo 合体
+    score += 2000 * combo; burst(x, y, 140, '#ff6900'); sfx.unlock(); shakeT = .5;
+    toast('🎆 双 Logo 合体!+' + 2000 * combo); floatTxt(x, y, '+' + 2000 * combo); renderAll(); return;
+  }
+  const lv = a.lv + 1, gain = (lv + 1) * (lv + 1) * 2 * combo;
+  balls.push({id: ++uid, lv, x, y, vx: 0, vy: -120, r: L[lv].r, born: now, sc: .5});
+  score += gain; burst(x, y, L[lv].r, L[lv].c); sfx.merge(lv);
+  floatTxt(x, y - 10, '+' + gain + (combo > 1 ? '  连合 x' + combo : ''));
+  if (lv > maxLv) { maxLv = lv; if (lv >= 5) unlock(lv); else toast('解锁「' + L[lv].n + '」' + L[lv].q); }
+  renderAll();
+}
+function unlock(lv) {
+  stats.firsts.push(L[lv].n); sfx.unlock();
+  let gift = '';
+  if (lv === 6 || lv === 8) { props.hammer++; gift = '<br>🎁 奖励 1 个 🔨'; }
+  if (lv === 7 || lv === 9) { props.shake++; gift = '<br>🎁 奖励 1 次 📳'; }
+  paused = true; renderAll();
+  $('ubox').innerHTML = `<div style="color:#a0683a;font-size:13px">首次合成</div>
+    <div class="big" style="${L[lv].logo ? 'color:#fff;background:#ff6900;border-radius:24px;font-weight:bold;padding:0 16px' : ''}">${L[lv].e}</div>
+    <h3 style="margin:4px 0">${L[lv].n}</h3><div>${L[lv].q}</div>${gift}<div style="font-size:12px;color:#999;margin-top:8px">点击继续</div>`;
+  $('unlock').style.display = 'flex';
+  $('unlock').onclick = () => { $('unlock').style.display = 'none'; paused = false; };
+}
+
+// ---------- 特效 ----------
+function burst(x, y, r, c) { for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, s = 80 + Math.random() * 160; fx.push({t: 'p', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: .6, c, sz: 3 + r / 18}); } fx.push({t: 'ring', x, y, r: r * .6, life: .35, c}); }
+function floatTxt(x, y, s) { fx.push({t: 'txt', x, y, s, life: .9}); }
+
+// ---------- 绘制 ----------
+function drawBall(b, alpha) {
+  const it = L[b.lv], r = b.r * b.sc;
+  ctx.save(); ctx.globalAlpha = alpha || 1; ctx.translate(b.x, b.y);
+  if (it.logo) {
+    ctx.fillStyle = '#ff6900'; const s = r * 1.7; roundRect(-s / 2, -s / 2, s, s, s * .28); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${r * .9}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('mi', 0, 4);
+  } else {
+    const g = ctx.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r);
+    g.addColorStop(0, '#fff'); g.addColorStop(1, it.c);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = `${r * 1.15}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.e, 0, r * .08);
+  }
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function draw(dt) {
+  ctx.save();
+  if (shakeT > 0) ctx.translate((Math.random() - .5) * 10, (Math.random() - .5) * 10);
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#fff8ee'); bg.addColorStop(1, '#f6d7b0'); ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
+  // 警戒线
+  const warn = danger > 0;
+  ctx.strokeStyle = warn ? (Math.floor(performance.now() / 150) % 2 ? '#e53935' : '#ffcdd2') : 'rgba(229,57,53,.35)';
+  ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, LINE); ctx.lineTo(W, LINE); ctx.stroke(); ctx.setLineDash([]);
+  if (warn) { ctx.fillStyle = '#e53935'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚠ 快溢出了 ' + Math.max(0, 3 - danger).toFixed(1) + 's', W / 2, LINE - 8); }
+  // 瞄准
+  if (!over && !paused && mode !== 'hammer') {
+    const r = L[cur].r, x = Math.max(r + 2, Math.min(W - r - 2, aimX));
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(x, 50); ctx.lineTo(x, H); ctx.stroke(); ctx.setLineDash([]);
+    drawBall({lv: cur, x, y: 50, r, sc: 1}, canDrop ? 1 : .4);
+  }
+  balls.forEach(b => { if (b.sc < 1) b.sc = Math.min(1, b.sc + dt * 4); drawBall(b); });
+  if (mode === 'hammer') { ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#333'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔨 点一个物品敲掉它', W / 2, 30); }
+  // 特效
+  fx = fx.filter(f => (f.life -= dt) > 0);
+  fx.forEach(f => {
+    if (f.t === 'p') { f.vy += 400 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.globalAlpha = f.life / .6; ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, f.sz, 0, 6.29); ctx.fill(); }
+    if (f.t === 'ring') { f.r += 260 * dt; ctx.globalAlpha = f.life / .35; ctx.strokeStyle = f.c; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.29); ctx.stroke(); }
+    if (f.t === 'txt') { f.y -= 50 * dt; ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#ff6900'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(f.s, f.x, f.y); ctx.fillText(f.s, f.x, f.y); }
+    ctx.globalAlpha = 1;
+  });
+  ctx.restore();
+}
+
+// ---------- 主循环 ----------
+let last = performance.now(), warnBeep = 0;
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  if (!over && !paused) {
+    for (let i = 0; i < 4; i++) step(dt / 4);
+    const above = balls.some(b => b.y - b.r < LINE && now - b.born > 1200);
+    if (above) { danger += dt; warnBeep += dt; if (warnBeep > .5) { warnBeep = 0; sfx.warn(); } } else { danger = 0; }
+    if (danger > 3) gameOver();
+    if (shakeT > 0) shakeT -= dt;
+  }
+  draw(over || paused ? 0 : dt);
+  requestAnimationFrame(loop);
+}
+
+// ---------- 结束 ----------
+function titles() {
+  const t = [];
+  if (maxLv >= 10) t.push('🏆 Logo 合成大师'); else if (maxLv >= 8) t.push('🏅 奖杯收割机');
+  if (stats.maxCombo >= 3) t.push('⚡ 连合达人');
+  if (props.hammer + props.shake >= 3 && maxLv >= 7) t.push('🧠 稳健派');
+  if (stats.drops > 120) t.push('🧱 堆叠工程师');
+  if (!t.length) t.push('☕ 摸鱼练习生');
+  return t;
+}
+function gameOver() {
+  over = true; sfx.over(); shakeT = .4;
+  if (score > best) { best = score; localStorage.setItem('mergeBest', best); }
+  const t = titles(), beat = Math.min(99, Math.round(score / 40 + maxLv * 4));
+  $('obox').innerHTML = `<h3 style="margin-top:0">溢出啦!</h3>
+    得分 <b style="font-size:24px;color:#ff6900">${score}</b>${score >= best ? ' 🎉 新纪录' : ''}<br>
+    最高合成到 <b>${L[maxLv].e === 'mi' ? '小米 Logo' : L[maxLv].e + ' ' + L[maxLv].n}</b><br>
+    合成 ${stats.merges} 次,最高连合 x${stats.maxCombo}<br>
+    打败了 ${beat}% 的同事(演示数据),为研发一队贡献 ${score} 分<br>
+    <b>称号:${t.join(' ')}</b><br>
+    <button id="ps">🖼 生成战报海报</button><button id="ag" class="g">再来一局</button>`;
+  $('ov').style.display = 'flex';
+  $('ag').onclick = () => { $('ov').style.display = 'none'; newGame(); };
+  $('ps').onclick = () => poster(t, beat);
+}
+function poster(t, beat) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 760; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 760); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 760);
+  g.fillStyle = '#fff'; g.fillRect(40, 160, 460, 520);
+  g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText('合成大 Logo · 战报', 270, 90);
+  g.font = '22px sans-serif'; g.fillText('今日种子 #' + SEED, 270, 130);
+  const top = L[maxLv];
+  if (top.logo) { g.fillStyle = '#ff6900'; g.fillRect(210, 200, 120, 120); g.fillStyle = '#fff'; g.font = 'bold 64px sans-serif'; g.fillText('mi', 270, 282); }
+  else { g.font = '100px serif'; g.fillText(top.e, 270, 300); }
+  g.fillStyle = '#333'; g.font = 'bold 28px sans-serif'; g.fillText('最高合成:' + top.n, 270, 370);
+  g.fillStyle = '#ff6900'; g.font = 'bold 72px sans-serif'; g.fillText(score, 270, 460);
+  g.fillStyle = '#555'; g.font = '24px sans-serif'; g.fillText('打败了 ' + beat + '% 的同事', 270, 505);
+  g.fillText('合成 ' + stats.merges + ' 次 · 最高连合 x' + stats.maxCombo, 270, 545);
+  g.font = 'bold 26px sans-serif'; g.fillStyle = '#333'; g.fillText(t.join('  '), 270, 600);
+  g.font = '20px sans-serif'; g.fillStyle = '#999'; g.fillText('为研发一队贡献 ' + score + ' 分 · 来挑战我', 270, 650);
+  const a = document.createElement('a'); a.download = '合成大Logo战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+
+// 同事动态
+setInterval(() => {
+  const m = MATES[Math.floor(Math.random() * MATES.length)];
+  const acts = ['刚合成了 🚀 发布', '合出了 🏆 奖杯', '差一点就合出小米 Logo', '一局拿了 3200 分', '用 📳 救回了一局', '解锁了 🤝 团队'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 3000);
+
+newGame();
+requestAnimationFrame(loop);
+</script></body></html>

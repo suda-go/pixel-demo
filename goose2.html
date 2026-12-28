@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>抓工位物品 2.0</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:linear-gradient(#fff4e6,#ffe0c2);min-height:100vh;user-select:none;-webkit-user-select:none;overflow-x:hidden}
+  h3{margin:4px 0}
+  #seed{font-size:12px;color:#a0683a}
+  #hud{display:flex;justify-content:center;gap:14px;font-size:14px;margin:4px 0}
+  #tbar{width:min(420px,94vw);height:10px;margin:4px auto;background:#f3d3b5;border-radius:5px;overflow:hidden}
+  #tfill{height:100%;width:100%;background:linear-gradient(90deg,#ff6900,#ffb300);transition:width .1s linear}
+  #tbar.low #tfill{background:#e53935;animation:blink .5s infinite}
+  @keyframes blink{50%{opacity:.4}}
+  #task{display:inline-block;background:#fff;border:1px dashed #ff6900;border-radius:14px;padding:2px 12px;font-size:13px;margin:2px}
+  #pile{position:relative;width:min(420px,94vw);height:min(420px,94vw);margin:6px auto;border-radius:50%;
+        background:radial-gradient(circle at 50% 40%,#d9a066,#a8703c 70%,#7a4d24);box-shadow:inset 0 -12px 30px rgba(0,0,0,.35),0 8px 0 #5c3a1a}
+  #pile.shake{animation:shake .35s}
+  @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .it{position:absolute;width:54px;height:54px;line-height:50px;font-size:32px;background:#fffdf8;border:2px solid #e9d6b8;border-radius:12px;
+      box-shadow:0 4px 0 #c9a77c;cursor:pointer;transition:left .35s,top .35s,filter .2s,transform .12s}
+  .it:not(.blk):hover{transform:scale(1.12) rotate(0deg)!important}
+  .it.blk{filter:brightness(.5) saturate(.6);cursor:not-allowed}
+  .it.rp{background:#ffe9e9;border-color:#e53935;animation:glow 1s infinite alternate}
+  @keyframes glow{to{box-shadow:0 4px 0 #c9a77c,0 0 14px #ff5252}}
+  .it.drop{animation:drop .45s ease-out}
+  @keyframes drop{from{transform:translateY(-260px) scale(1.4);opacity:0}}
+  #tray{display:flex;gap:4px;justify-content:center;margin:8px auto 4px;padding:6px;background:#6d4524;border-radius:12px;width:fit-content}
+  .slot{width:46px;height:46px;line-height:44px;font-size:28px;background:#9c6b40;border-radius:8px;transition:transform .15s}
+  .slot.f{background:#fffdf8}
+  .slot.hide{color:transparent}
+  .slot.boom{animation:boom .22s forwards}
+  @keyframes boom{to{transform:scale(1.5);opacity:0}}
+  .slot.warn{box-shadow:0 0 0 2px #e53935}
+  #props button{font-size:13px;padding:6px 8px;margin:2px;border-radius:16px;border:1px solid #d6a77a;background:#fff;cursor:pointer}
+  #props button:disabled{opacity:.35}
+  #ticker{font-size:12px;color:#8a5a2e;height:18px;margin-top:4px}
+  .ghost{position:fixed;z-index:50;width:46px;height:46px;line-height:44px;font-size:28px;background:#fffdf8;border-radius:8px;pointer-events:none;transition:all .18s ease-in}
+  .float{position:fixed;z-index:60;font-weight:bold;color:#ff6900;font-size:20px;pointer-events:none;animation:up .9s forwards;text-shadow:0 1px 0 #fff}
+  @keyframes up{to{transform:translateY(-60px);opacity:0}}
+  .pt{position:fixed;z-index:55;font-size:16px;pointer-events:none;transition:all .6s ease-out}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov,#banner{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 24px;width:min(340px,90vw);line-height:1.7}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  #banner div{font-size:30px;font-weight:bold;color:#fff;text-shadow:0 3px 0 #ff6900;animation:zoom .9s}
+  @keyframes zoom{from{transform:scale(.3);opacity:0}60%{transform:scale(1.1);opacity:1}}
+  .stars{font-size:30px;letter-spacing:4px}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🪿 抓工位物品 2.0</h3>
+<div id="seed"></div>
+<div id="hud"><span>第 <b id="lv">1</b>/3 关 · <b id="lvn"></b></span><span>得分 <b id="sc">0</b></span><span>连消 <b id="cb">x1</b></span></div>
+<div id="tbar"><div id="tfill"></div></div>
+<div id="task"></div>
+<div id="pile"></div>
+<div id="tray"></div>
+<div id="props">
+  <button id="p_undo">↩ 撤销 <b></b></button><button id="p_out">📤 移出3个 <b></b></button>
+  <button id="p_shuffle">🔀 摇一摇 <b></b></button><button id="p_help">🙋 求助同事 <b></b></button>
+</div>
+<div id="ticker"></div>
+<div style="font-size:12px;color:#a0683a">只能点亮着的物品(被压住的是暗的)。3 个相同消除,7 格满或时间到就失败。🧧 点了送道具,🪿 三连有惊喜。</div>
+<div id="toast"></div>
+<div id="banner"><div id="btxt"></div></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+// ---------- 数据 ----------
+const TYPES = [
+  {e:'☕', n:'咖啡', q:'坚韧乐观:再来一杯,继续冲'},
+  {e:'💳', n:'工牌', q:'主人翁精神:这事我来负责'},
+  {e:'⌨️', n:'键盘', q:'工程师思维:用数据说话'},
+  {e:'🎧', n:'耳机', q:'和用户交朋友:先听用户怎么说'},
+  {e:'📋', n:'周报', q:'结果导向:看交付不看过程'},
+  {e:'🤝', n:'握手', q:'信任第一:先信任,再协作'},
+  {e:'💡', n:'灯泡', q:'共创共识:一个人快,一群人远'},
+  {e:'🪴', n:'绿植', q:'持续成长:每天长高一点'},
+  {e:'🪿', n:'大鹅', q:'鹅鹅鹅!全场 +10 秒', goose:true}
+];
+const LEVELS = [
+  {name:'周一早会', types:[0,1,2,3,4], sets:1, time:60, rp:0},
+  {name:'周三迭代', types:[0,1,2,3,4,5,6,8], sets:2, time:110, rp:1},
+  {name:'周五 5:50', types:[0,1,2,3,4,5,6,7,8], sets:3, time:170, rp:2, rush:true}
+];
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const $ = id => document.getElementById(id);
+
+// 每日种子:全公司当天玩同一组关卡
+const d = new Date(), SEED = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+$('seed').textContent = '今日关卡 #' + SEED + ' · 全公司今天玩的是同一组关卡';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rng = Math.random;
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  pop: () => tone(520 + Math.random() * 120, .07, 'triangle'),
+  match: c => { tone(523 * (1 + c * .12), .12); setTimeout(() => tone(784 * (1 + c * .12), .15), 70); },
+  honk: () => { tone(420, .22, 'sawtooth', .1, 260); setTimeout(() => tone(420, .25, 'sawtooth', .1, 240), 240); },
+  rp: () => [660, 880, 1100].forEach((f, i) => setTimeout(() => tone(f, .1, 'square', .06), i * 70)),
+  bad: () => tone(160, .35, 'sawtooth', .1, 90),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18), i * 110))
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 状态 ----------
+let lvl = 0, total = 0, pile = [], tray = [], flying = new Set(), locked = false, paused = true, uid = 0;
+let timeLeft = 0, combo = 0, lastMatch = 0, lastGrab = null, revived = false, rushT = 0;
+let props = {}, stats = {}, task = {}, levelScore = 0;
+const SZ = 54;
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+function floatText(txt, x, y, color) { const e = document.createElement('div'); e.className = 'float'; e.textContent = txt; e.style.left = x + 'px'; e.style.top = y + 'px'; if (color) e.style.color = color; document.body.appendChild(e); setTimeout(() => e.remove(), 900); }
+function particles(x, y, emoji) {
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('div'); p.className = 'pt'; p.textContent = i % 2 ? '✨' : emoji;
+    p.style.left = x + 'px'; p.style.top = y + 'px'; document.body.appendChild(p);
+    const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 60;
+    requestAnimationFrame(() => { p.style.transform = `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(.4)`; p.style.opacity = 0; });
+    setTimeout(() => p.remove(), 650);
+  }
+}
+const shake = () => { $('pile').classList.remove('shake'); void $('pile').offsetWidth; $('pile').classList.add('shake'); };
+
+// ---------- 摆放 ----------
+function randPos() {
+  const W = $('pile').clientWidth, c = W / 2 - SZ / 2, r = W / 2 - SZ / 2 - 14;
+  const a = rng() * Math.PI * 2, k = Math.sqrt(rng()) * r;
+  return [c + Math.cos(a) * k, c + Math.sin(a) * k];
+}
+function addItem(t, z, drop) {
+  const it = {id: ++uid, t, z}; [it.x, it.y] = randPos(); it.rot = (rng() - .5) * 40;
+  const el = document.createElement('div'); el.className = 'it' + (t === 'rp' ? ' rp' : '') + (drop ? ' drop' : '');
+  el.textContent = t === 'rp' ? '🧧' : TYPES[t].e; it.el = el; el.onclick = () => grab(it);
+  $('pile').appendChild(el); pile.push(it); placeEl(it); return it;
+}
+function placeEl(it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; it.el.style.zIndex = Math.floor(it.z * 1000); it.el.style.transform = `rotate(${it.rot}deg)`; }
+function updateBlocked() {
+  pile.forEach(it => {
+    it.blk = pile.some(o => o.z > it.z && Math.abs(o.x - it.x) < SZ * .72 && Math.abs(o.y - it.y) < SZ * .72);
+    it.el.classList.toggle('blk', it.blk);
+  });
+}
+
+// ---------- 关卡 ----------
+function startLevel() {
+  const L = LEVELS[lvl]; rng = mulberry32(SEED * 10 + lvl);
+  $('pile').innerHTML = ''; pile = []; tray = []; flying.clear(); locked = false; combo = 0; lastGrab = null; revived = false; levelScore = 0; rushT = 0;
+  props = lvl === 0 ? {undo: 1, out: 1, shuffle: 1, help: 1} : (props.undo === undefined ? {undo: 1, out: 1, shuffle: 1, help: 1} : props);
+  if (lvl === 0) stats = {matches: 0, geese: 0, maxCombo: 0, propsUsed: 0, help: 0, rp: 0};
+  const list = []; L.types.forEach(t => { for (let i = 0; i < L.sets * 3; i++) list.push(t); });
+  list.forEach(t => addItem(t, rng()));
+  for (let i = 0; i < L.rp; i++) addItem('rp', rng() * .6);
+  const choices = L.types.filter(t => !TYPES[t].goose);
+  task = {t: choices[Math.floor(rng() * choices.length)], need: Math.min(2, L.sets), got: 0, done: false};
+  timeLeft = L.time; $('lv').textContent = lvl + 1; $('lvn').textContent = L.name;
+  updateBlocked(); renderTray(); renderProps(); renderHud(); renderTask();
+  showBanner('第 ' + (lvl + 1) + ' 关 · ' + L.name, () => { paused = false; });
+}
+function showBanner(t, cb) { paused = true; $('btxt').textContent = t; $('banner').style.display = 'flex'; setTimeout(() => { $('banner').style.display = 'none'; cb && cb(); }, 1100); }
+function renderHud() { $('sc').textContent = total; $('cb').textContent = 'x' + Math.max(1, combo); }
+function renderTask() { $('task').textContent = `今日事项:消除 ${task.need} 组 ${TYPES[task.t].e}${TYPES[task.t].n} (${task.got}/${task.need})` + (task.done ? ' ✅' : ' · 奖励 +100 和 1 个道具'); }
+function renderProps() { ['undo', 'out', 'shuffle', 'help'].forEach(k => { const b = $('p_' + k); b.querySelector('b').textContent = props[k]; b.disabled = !props[k]; }); }
+function renderTray() {
+  const tr = $('tray'); tr.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const s = tray[i], dv = document.createElement('div');
+    dv.className = 'slot' + (s ? ' f' : '') + (s && flying.has(s.id) ? ' hide' : '') + (tray.length >= 6 && !s ? ' warn' : '');
+    if (s) { dv.textContent = TYPES[s.t].e; dv.dataset.id = s.id; }
+    tr.appendChild(dv);
+  }
+}
+
+// ---------- 抓取 ----------
+function grab(it) {
+  if (locked || paused || it.blk) { if (it.blk && !paused) tone(220, .05, 'square', .05); return; }
+  if (it.t === 'rp') {
+    pile.splice(pile.indexOf(it), 1); const r = it.el.getBoundingClientRect(); it.el.remove(); updateBlocked();
+    const k = ['undo', 'out', 'shuffle', 'help'][Math.floor(Math.random() * 4)], nm = {undo: '撤销', out: '移出3个', shuffle: '摇一摇', help: '求助同事'}[k];
+    props[k]++; stats.rp++; renderProps(); sfx.rp(); particles(r.left + 27, r.top + 27, '🧧'); toast('🧧 红包:获得道具「' + nm + '」'); return;
+  }
+  if (tray.length >= 7) return;
+  const r = it.el.getBoundingClientRect();
+  pile.splice(pile.indexOf(it), 1); it.el.remove(); updateBlocked();
+  let idx = -1; tray.forEach((s, i) => { if (s.t === it.t) idx = i; });
+  const slot = {id: it.id, t: it.t, src: it};
+  tray.splice(idx >= 0 ? idx + 1 : tray.length, 0, slot);
+  lastGrab = slot; flying.add(slot.id); renderTray(); sfx.pop();
+  const target = $('tray').querySelector(`[data-id="${slot.id}"]`).getBoundingClientRect();
+  const g = document.createElement('div'); g.className = 'ghost'; g.textContent = TYPES[it.t].e;
+  g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; document.body.appendChild(g);
+  requestAnimationFrame(() => requestAnimationFrame(() => { g.style.left = target.left + 'px'; g.style.top = target.top + 'px'; }));
+  setTimeout(() => { g.remove(); flying.delete(slot.id); renderTray(); resolve(); }, 190);
+}
+function resolve() {
+  if (locked) return;
+  const cnt = {}; tray.forEach(s => { if (!flying.has(s.id)) cnt[s.t] = (cnt[s.t] || 0) + 1; });
+  const t = Object.keys(cnt).find(k => cnt[k] >= 3);
+  if (t === undefined) return checkEnd();
+  locked = true; const tt = +t;
+  const els = [...$('tray').children].filter(e => e.dataset.id && tray.find(s => s.id == e.dataset.id && s.t === tt)).slice(0, 3);
+  els.forEach(e => e.classList.add('boom'));
+  const mid = els[1].getBoundingClientRect();
+  setTimeout(() => {
+    let n = 0; tray = tray.filter(s => !(s.t === tt && !flying.has(s.id) && n++ < 3));
+    if (lastGrab && !tray.includes(lastGrab)) lastGrab = null;
+    const now = Date.now(); combo = now - lastMatch < 4000 ? combo + 1 : 1; lastMatch = now;
+    stats.matches++; stats.maxCombo = Math.max(stats.maxCombo, combo);
+    let gain = 30 * combo; const T = TYPES[tt];
+    if (T.goose) { gain += 100; timeLeft += 10; stats.geese++; sfx.honk(); shake(); toast('🪿 鹅鹅鹅!+100 分,时间 +10 秒'); }
+    else { sfx.match(combo); toast('「' + T.n + '」' + T.q); }
+    if (tt === task.t && !task.done) { task.got++; if (task.got >= task.need) { task.done = true; gain += 100; const k = ['undo', 'out', 'shuffle', 'help'][Math.floor(Math.random() * 4)]; props[k]++; renderProps(); setTimeout(() => toast('✅ 今日事项完成!+100,获得 1 个道具'), 900); } renderTask(); }
+    total += gain; levelScore += gain;
+    floatText('+' + gain + (combo > 1 ? ' 连消x' + combo : ''), mid.left - 10, mid.top - 10);
+    particles(mid.left + 23, mid.top + 23, T.e);
+    locked = false; renderTray(); renderHud(); resolve();
+  }, 230);
+}
+function checkEnd() {
+  if (flying.size || locked || paused) return;
+  if (!pile.some(p => p.t !== 'rp') && !tray.length) return win();
+  if (tray.length >= 7) return fail('格子满了');
+}
+
+// ---------- 道具 ----------
+function useProp(k, fn) { $('p_' + k).onclick = () => { if (locked || paused || !props[k] || flying.size) return; if (fn() === false) return; props[k]--; stats.propsUsed++; renderProps(); }; }
+useProp('undo', () => {
+  if (!lastGrab) { toast('没有可撤销的物品'); return false; }
+  tray.splice(tray.indexOf(lastGrab), 1); const it = lastGrab.src; lastGrab = null;
+  $('pile').appendChild(it.el); pile.push(it); placeEl(it); updateBlocked(); renderTray(); sfx.pop();
+});
+useProp('out', () => {
+  if (!tray.length) { toast('格子是空的'); return false; }
+  tray.splice(0, 3).forEach(s => { const it = s.src; it.z = 1 + Math.random() * .1; [it.x, it.y] = randPos(); $('pile').appendChild(it.el); it.el.classList.add('drop'); pile.push(it); placeEl(it); });
+  lastGrab = null; updateBlocked(); renderTray(); toast('📤 移出 3 个,放回篮子顶上');
+});
+useProp('shuffle', () => { pile.forEach(it => { [it.x, it.y] = randPos(); it.rot = (Math.random() - .5) * 40; placeEl(it); }); updateBlocked(); shake(); tone(300, .2, 'triangle', .1, 600); });
+useProp('help', () => {
+  const cnt = {}; tray.forEach(s => cnt[s.t] = (cnt[s.t] || 0) + 1);
+  let t = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  if (t === undefined) { const c = pile.filter(p => p.t !== 'rp'); if (!c.length) return false; t = c[0].t; }
+  t = +t; const need = 3 - (cnt[t] || 0), found = pile.filter(p => p.t === t).slice(0, need);
+  if (found.length < need || tray.length + need > 7) { toast('同事也找不到了,换个道具试试'); return false; }
+  const mate = MATES[Math.floor(Math.random() * MATES.length)]; stats.help++;
+  toast('🙋 ' + mate + ' 从篮子底下帮你翻出了 ' + need + ' 个' + TYPES[t].e);
+  found.forEach((it, i) => setTimeout(() => { it.blk = false; grab(it); }, i * 120));
+});
+
+// ---------- 计时与事件 ----------
+setInterval(() => {
+  if (paused) return;
+  timeLeft -= .1; const L = LEVELS[lvl];
+  $('tfill').style.width = Math.max(0, timeLeft / L.time * 100) + '%';
+  $('tbar').classList.toggle('low', timeLeft < 15);
+  if (L.rush) { rushT += .1; if (rushT >= 25) { rushT = 0; rush(); } }
+  if (timeLeft <= 0) fail('时间到');
+}, 100);
+function rush() { // 周五紧急需求:空降一组新物品
+  const L = LEVELS[lvl], t = L.types[Math.floor(Math.random() * (L.types.length - 1))];
+  for (let i = 0; i < 3; i++) addItem(t, 1.2 + Math.random() * .1, true);
+  updateBlocked(); shake(); sfx.bad(); toast('🚨 紧急需求空降!篮子里又多了 3 个' + TYPES[t].e);
+}
+setInterval(() => {
+  const m = MATES[Math.floor(Math.random() * MATES.length)], acts = ['刚通关「周三迭代」', '凑出了 🪿 三连', '用掉了最后一个道具', '在「周五 5:50」翻车了', '给研发一队贡献了 300 分', '拆到一个 🧧'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 3000);
+
+// ---------- 结算 ----------
+function win() {
+  paused = true; sfx.win();
+  const L = LEVELS[lvl], ratio = timeLeft / L.time, bonus = Math.round(timeLeft) * 5; total += bonus; levelScore += bonus; renderHud();
+  const stars = ratio > .4 ? 3 : ratio > .15 ? 2 : 1, last = lvl === LEVELS.length - 1;
+  if (last) return final(true);
+  open(`<div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><h3 style="margin:0">「${L.name}」通关</h3>
+    本关得分 ${levelScore}(含剩余时间奖励 ${bonus})<br>累计 ${total} 分<br>道具会带到下一关。<br>
+    <button id="nx">下一关:${LEVELS[lvl + 1].name}</button>`);
+  $('nx').onclick = () => { close(); lvl++; startLevel(); };
+}
+function fail(reason) {
+  if (paused) return; paused = true; sfx.bad(); shake();
+  const can = !revived;
+  open(`<h3 style="margin-top:0">😵 ${reason}</h3>「${LEVELS[lvl].name}」还剩 ${pile.filter(p => p.t !== 'rp').length} 个物品<br>
+    ${can ? '可以找同事续命一次:时间 +30 秒,并移出 3 个。<br><button id="rv">🙋 找同事续命</button>' : ''}
+    <button id="gv" class="${can ? 'g' : ''}">${can ? '结束本局' : '查看结果'}</button>`);
+  if (can) $('rv').onclick = () => {
+    revived = true; close(); const m = MATES[Math.floor(Math.random() * MATES.length)];
+    timeLeft = Math.max(timeLeft, 0) + 30;
+    tray.splice(0, 3).forEach(s => { const it = s.src; it.z = 1 + Math.random() * .1; [it.x, it.y] = randPos(); $('pile').appendChild(it.el); pile.push(it); placeEl(it); });
+    lastGrab = null; updateBlocked(); renderTray(); toast('🙋 ' + m + ' 帮你续命了!'); paused = false;
+  };
+  $('gv').onclick = () => { close(); final(false); };
+}
+function titleOf(cleared) {
+  const t = [];
+  if (cleared) t.push('🏆 周五幸存者');
+  if (stats.geese >= 2) t.push('🪿 鹅王');
+  if (stats.maxCombo >= 4) t.push('⚡ 连消狂魔');
+  if (cleared && stats.propsUsed === 0) t.push('🧠 零道具大佬');
+  if (stats.help >= 2) t.push('🤝 人缘王');
+  if (stats.rp >= 2) t.push('🧧 欧皇');
+  if (!t.length) t.push('☕ 摸鱼练习生');
+  return t;
+}
+function final(cleared) {
+  const t = titleOf(cleared), beat = Math.min(99, Math.round(total / 30 + (cleared ? 25 : 0)));
+  open(`<h3 style="margin-top:0">${cleared ? '🎉 三关全部通关!' : '本局结束'}</h3>
+    总分 <b style="font-size:22px;color:#ff6900">${total}</b>,打败了 ${beat}% 的同事(演示数据)<br>
+    最高连消 x${stats.maxCombo},🪿 三连 ${stats.geese} 次,拆 🧧 ${stats.rp} 个<br>
+    已为研发一队贡献 ${total} 分<br><b>称号:${t.join(' ')}</b><br>
+    <button id="ps">🖼 生成战报海报</button><button id="ag" class="g">再玩一次</button>`);
+  $('ag').onclick = () => { close(); lvl = 0; total = 0; props = {}; startLevel(); };
+  $('ps').onclick = () => poster(cleared, t, beat);
+}
+function poster(cleared, t, beat) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 760; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 760); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 760);
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(40, 160, 460, 520, 24) : g.rect(40, 160, 460, 520); g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 44px sans-serif'; g.fillText('抓工位物品 · 今日战报', 270, 90);
+  g.font = '22px sans-serif'; g.fillText('关卡 #' + SEED, 270, 130);
+  g.font = '90px serif'; g.fillText('🪿', 270, 280); g.fillStyle = '#333';
+  g.font = 'bold 30px sans-serif'; g.fillText(cleared ? '三关全部通关!' : '本局战绩', 270, 340);
+  g.fillStyle = '#ff6900'; g.font = 'bold 72px sans-serif'; g.fillText(total, 270, 430);
+  g.fillStyle = '#555'; g.font = '24px sans-serif'; g.fillText('打败了 ' + beat + '% 的同事', 270, 475);
+  g.fillText('最高连消 x' + stats.maxCombo + '  ·  鹅三连 ' + stats.geese + ' 次', 270, 515);
+  g.font = 'bold 26px sans-serif'; g.fillStyle = '#333'; g.fillText(t.join('  '), 270, 580);
+  g.font = '20px sans-serif'; g.fillStyle = '#999'; g.fillText('为研发一队贡献 ' + total + ' 分 · 来挑战我', 270, 640);
+  const a = document.createElement('a'); a.download = '抓工位物品战报.png'; a.href = c.toDataURL('image/png'); a.click();
+  toast('海报已下载');
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+
+startLevel();
+</script></body></html>

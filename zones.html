@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案二:战区认领拼图</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:12px;background:#f5f5f5}
+  canvas{border:2px solid #333;cursor:crosshair;max-width:96vw}
+  #palette span{display:inline-block;width:32px;height:32px;margin:3px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:6px 12px;margin:4px}
+  .z{display:inline-block;width:110px;margin:4px;font-size:13px}
+  .b{height:10px;background:#ddd;border-radius:5px;overflow:hidden}.b i{display:block;height:100%;width:0}
+  #log{font-size:13px;color:#555;min-height:20px}
+</style></head><body>
+<h3>方案二:战区认领拼图</h3>
+<div>你在 <b>研发区</b>(左上,蓝框)。只能涂自己战区的格子,其他战区由同事完成。</div>
+<div id="zones"></div>
+<div>我的像素币:<b id="coins">5</b> <button id="fight">打 Boss 赚 3 个币(模拟)</button></div>
+<div id="palette"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<div id="log">点蓝框内的格子涂色。</div>
+<script src="common.js"></script>
+<script>
+const ZN = ['研发区', '客服区', '市场区', '供应链区'], ZC = ['#1e88e5', '#43a047', '#8e24aa', '#fb8c00'];
+const zoneOf = (x, y) => (x >= 12 ? 1 : 0) + (y >= 12 ? 2 : 0);
+const zcells = [0, 1, 2, 3].map(z => cells.filter(([x, y]) => zoneOf(x, y) === z));
+const speed = [0.35, 0.9, 0.6, 0.45]; // 各战区机器人活跃度;研发区最慢,需要你来补
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const zbox = document.getElementById('zones');
+ZN.forEach((n, i) => zbox.insertAdjacentHTML('beforeend',
+  `<div class="z"><span style="color:${ZC[i]}">${n}</span> <b id="p${i}">0%</b><div class="b"><i id="f${i}" style="background:${ZC[i]}"></i></div></div>`));
+
+function draw() {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) drawCell(ctx, x, y, zoneOf(x, y) === 0);
+  drawGridLines(ctx);
+  // 非本战区加一层灰罩
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.fillRect(12*S, 0, 12*S, N*S); ctx.fillRect(0, 12*S, 12*S, 12*S);
+  ctx.lineWidth = 3;
+  ZC.forEach((c, z) => { ctx.strokeStyle = c; ctx.strokeRect((z % 2) * 12 * S + 1, Math.floor(z / 2) * 12 * S + 1, 12*S - 2, 12*S - 2); });
+  ctx.lineWidth = 1;
+  let all = 0;
+  zcells.forEach((zc, z) => {
+    const ok = zc.filter(([x, y]) => grid[y][x] === target[y][x]).length; all += ok;
+    const p = Math.round(ok / zc.length * 100);
+    document.getElementById('p' + z).textContent = p + '%'; document.getElementById('f' + z).style.width = p + '%';
+  });
+  if (all === cells.length) say('四个战区都完成了,Logo 拼成!');
+}
+makePalette(document.getElementById('palette'), COLORS, i => color = i);
+cv.onclick = e => {
+  const [x, y] = cellAt(cv, e), z = zoneOf(x, y);
+  if (z !== 0) return say('这是' + ZN[z] + '的区域,你只能涂研发区。可以去战区群里喊他们。');
+  if (coins <= 0) return say('没有像素币了,去打 Boss 赚。');
+  grid[y][x] = color; setCoins(coins - 1); draw(); say('已涂色。');
+};
+document.getElementById('fight').onclick = () => { setCoins(coins + 3); say('获得 3 个像素币。'); };
+setInterval(() => { for (let z = 0; z < 4; z++) if (Math.random() < speed[z]) botPaint(zcells[z], 0.05); draw(); }, 250);
+draw();
+</script></body></html>

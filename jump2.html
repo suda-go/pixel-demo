@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>跳一跳 2.0 · 价值观八站</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:#f3e6d6;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #seed{font-size:12px;color:#a0683a}
+  #wrap{position:relative;width:min(360px,94vw);margin:6px auto}
+  canvas{width:100%;display:block;border-radius:16px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #c9a77c}
+  #cards{display:flex;justify-content:center;gap:4px;margin:8px auto;flex-wrap:wrap;width:min(380px,96vw)}
+  #cards div{width:40px;padding:3px 0;border-radius:8px;background:#e8d5bd;font-size:18px;filter:grayscale(1) opacity(.4);line-height:1.1}
+  #cards div small{display:block;font-size:9px;color:#555}
+  #cards div.s{filter:none;background:#eceff1;box-shadow:0 0 0 2px #90a4ae}
+  #cards div.g{filter:none;background:#fff8e1;box-shadow:0 0 0 2px #ffb300}
+  #ticker{font-size:12px;color:#8a5a2e;height:18px;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 22px;width:min(350px,92vw);line-height:1.65;animation:zoom .35s;text-align:left}
+  #ov h3{text-align:center}
+  #ov button{padding:8px 14px;margin:4px 0;border-radius:12px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer;width:100%}
+  #ov button.opt{background:#fff3e0;color:#333;border:1px solid #ffcc80;text-align:left}
+  #ov button.g{background:#eee;color:#333}
+  .pct{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:2px 0 6px}.pct i{display:block;height:100%;background:#ff6900}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+  #legend{font-size:12px;color:#8a5a2e;max-width:380px;margin:4px auto;line-height:1.6}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🦘 跳一跳 2.0 · 价值观八站</h3>
+<div id="seed"></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="cards"></div>
+<div id="dev" style="font-size:12px;margin:4px auto;padding:6px;background:#fff;border:1px dashed #bbb;border-radius:10px;width:min(380px,96vw)">
+  🛠 演示用:
+  <button id="d1">🤖 自动跳一次</button>
+  <button id="d2">⏩ 自动跑到下一站</button>
+  <button id="d3">🏁 自动通关全程</button>
+  <button id="d4">⚡ 直接看结算</button>
+  <button id="d0">⏹ 停止</button>
+  <div id="dstat" style="color:#888;margin-top:2px">自动模式会完美落地、完成每站任务、到站自动选推荐答案。</div>
+</div>
+<div id="legend">按住屏幕或空格蓄力,松开起跳。一路经过 8 个价值观站点,每站 5 个台子加 1 个 🚉 站台。<br>
+每站有专属玩法和小任务,到站答一道情景题拿卡片:完成任务是 🥇 金卡,没完成是 🥈 银卡。</div>
+<div id="ticker"></div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+
+// ---------- 八个价值观站点:每站一种玩法 + 一道情景题 ----------
+const ZONES = [
+  {v:'和用户交朋友', icon:'🎧', c:'#80cbc4', bg:'#e3f4f1', mech:'heart', goal:3, task:'收集 3 颗 💗 用户心声',
+   tip:'台子上飘着 💗,落上去就收下用户的声音', plats:[['🎧','用户访谈室'],['📱','用户群'],['💌','反馈信箱']], persona:'用户的朋友',
+   quiz:{q:'用户在群里吐槽新功能难用,你会?', good:'先私聊问清楚他卡在哪一步', bad:'解释"这是设计如此"', why:'先听懂用户,再谈方案。吐槽背后往往是真实的使用场景。'}},
+  {v:'工程师思维', icon:'📊', c:'#90caf9', bg:'#e6f0fb', mech:'aim', goal:2, task:'完美落地 2 次',
+   tip:'蓄力时会显示预测落点 🎯,用数据说话', plats:[['📊','数据看板'],['🧪','实验室'],['💻','工位']], persona:'数据派工程师',
+   quiz:{q:'两个方案争论了一下午,你会?', good:'做个小实验,用数据决定', bad:'听职级最高的人拍板', why:'能验证的就去验证,用事实代替"我觉得"。'}},
+  {v:'主人翁精神', icon:'🙋', c:'#ffcc80', bg:'#fdf0df', mech:'trash', goal:2, task:'顺手处理 2 个 🗑 没人管的事',
+   tip:'有些台子上有没人管的 🗑,落上去就顺手处理了', plats:[['🧰','工具间'],['📦','仓库'],['🖨️','打印机']], persona:'靠谱补位王',
+   quiz:{q:'你发现一个不归你管的线上小问题,你会?', good:'拉上相关同学一起处理,并跟进到解决', bad:'反正不是我的模块,先不管', why:'看到了就是我的事。不一定自己修,但要确保有人接住。'}},
+  {v:'信任第一', icon:'🤝', c:'#a5d6a7', bg:'#e8f4e8', mech:'fog', goal:3, task:'在迷雾中落地 3 次',
+   tip:'下一个台子藏在迷雾里,相信队友插的 🚩', plats:[['🤝','会议室'],['🛋️','休息区'],['☎️','电话间']], persona:'值得托付的队友',
+   quiz:{q:'同事的交付比约定晚了一天,你会?', good:'先问问他是不是遇到了困难', bad:'直接在大群里 @ 他催进度', why:'先假设善意,再解决问题。信任是协作最快的方式。'}},
+  {v:'共创共识', icon:'💡', c:'#ce93d8', bg:'#f3e8f6', mech:'mate', goal:2, task:'和队友 🙌 击掌 2 次',
+   tip:'队友站在台子上等你,落在他旁边就能击掌', plats:[['💡','头脑风暴室'],['🗂️','方案墙'],['🧩','协作区']], persona:'共识推动者',
+   quiz:{q:'会议讨论了半小时还没结论,你会?', good:'把分歧写下来,约定决策人和时间点', bad:'继续讨论,直到所有人都同意', why:'共识不是没有分歧,而是对如何决策达成一致。'}},
+  {v:'结果导向', icon:'🎯', c:'#ffab91', bg:'#fde9e3', mech:'target', goal:2, task:'命中 🎯 靶心 2 次(完美 ×3 分)',
+   tip:'台子上有靶心,完美落地得三倍分;小心会缩小的 🚨', plats:[['🎯','靶场'],['🚀','发布台'],['📦','交付区']], persona:'交付型选手',
+   quiz:{q:'写周报时,你更愿意写?', good:'交付了什么、带来了什么变化', bad:'开了多少会、加了多少班', why:'忙不等于有结果。说清楚交付和影响,比罗列过程有用。'}},
+  {v:'坚韧乐观', icon:'💪', c:'#fff176', bg:'#fdf8dc', mech:'wind', goal:5, task:'顶着风 🌬 跳过 5 个台子',
+   tip:'有风会影响跳跃距离,本站摔倒可以免费爬起来一次', plats:[['⛰️','爬坡路'],['🌈','雨后彩虹'],['🏃','跑道']], persona:'打不倒的乐天派',
+   quiz:{q:'你负责的功能上线后出问题被回滚了,你会?', good:'复盘原因,修好再上', bad:'这需求本来就不靠谱', why:'挫折是常态。找到原因再出发,比找理由更有用。'}},
+  {v:'持续成长', icon:'🌱', c:'#c5e1a5', bg:'#eef6e4', mech:'grow', goal:5, task:'在越来越小的台子上落地 5 次',
+   tip:'台子会越来越小,但每次完美落地,下一个台子会 🌱 长大', plats:[['📚','书架'],['🎓','分享会'],['🪴','绿植角']], persona:'每天进步一点',
+   quiz:{q:'工作中遇到一个不熟悉的新技术,你会?', good:'花时间搞懂它,顺手写个小分享', bad:'绕开它,继续用老办法', why:'每次"不会"都是成长的入口,分享出来还能帮到别人。'}}
+];
+const TEA = {e:'🧋', n:'奶茶', c:'#ffab91'}, HOME = {e:'🏠', n:'准点下班', c:'#fff59d'};
+
+const d = new Date(), SEED = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+$('seed').textContent = '今日地图 #' + SEED + ' · 全公司今天跳的是同一条路';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+
+// ---------- 声音 ----------
+let AC = null, muted = false, chargeOsc = null;
+const ac = () => AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
+}
+function chargeStart() { if (muted) return; const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(200, t); o.frequency.linearRampToValueAtTime(900, t + 1.2); g.gain.setValueAtTime(.05, t); o.connect(g).connect(a.destination); o.start(t); chargeOsc = o; }
+function chargeStop() { if (chargeOsc) { try { chargeOsc.stop(); } catch (e) {} chargeOsc = null; } }
+const sfx = {
+  land: () => tone(180, .08, 'sine', .15, 90),
+  perfect: c => { tone(660 + c * 80, .1); setTimeout(() => tone(990 + c * 80, .14, 'sine', .1), 70); },
+  bonus: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, .12, 'square', .05), i * 80)),
+  station: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .1), i * 100)),
+  fall: () => tone(400, .6, 'sawtooth', .08, 60),
+  alarm: () => { tone(880, .1, 'square', .04); setTimeout(() => tone(660, .1, 'square', .04), 120); }
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 投影 ----------
+const CO = Math.cos(Math.PI / 6), SI = .5;
+let cam = {x: 0, y: 0}, camT = {x: 0, y: 0};
+const raw = (x, y, z) => [(x - z) * CO, (x + z) * SI - y];
+const P = (x, y, z) => { const [a, b] = raw(x, y, z); return [a - cam.x + W / 2, b - cam.y + H * .6]; };
+
+// ---------- 状态 ----------
+let rng, plats, cur, nxt, player, state, pressT, score, best = +(localStorage.getItem('jump2Best') || 0), combo, stats, fx, waitT, revived;
+let gen, prog, cards, wind, growS, lastPerfect, windRevived, banner, bgCol;
+function genPlat(prev) {
+  const idx = ++gen, zone = Math.floor((idx - 1) / 6) % 8, zi = (idx - 1) % 6, sidx = Math.floor((idx - 1) / 6), Z = ZONES[zone];
+  const k = Math.min(score, 70), dir = rng() < .5 ? [-1, 0] : [0, -1];
+  const dist = 105 + rng() * (55 + k * 1.3);
+  let s = Math.max(20, (44 - k * .3) * (.8 + rng() * .4));
+  const p = {x: prev.x + dir[0] * dist, z: prev.z + dir[1] * dist, h: 30 + rng() * 14, cyl: rng() < .35, zone, zi, sidx, sq: 1, type: 'normal'};
+  if (zi === 5) Object.assign(p, {type: 'station', e: '🚉', n: '第 ' + (sidx + 1) + ' 站 · ' + Z.v, c: '#ffd54f', cyl: false, s: Math.max(s, 38)});
+  else {
+    const [e, n] = Z.plats[Math.floor(rng() * Z.plats.length)]; Object.assign(p, {e, n, c: Z.c});
+    const r = rng();
+    if (Z.mech !== 'fog' && r < .06) Object.assign(p, TEA, {type: 'tea'});
+    else if (Z.mech !== 'fog' && r < .11) Object.assign(p, HOME, {type: 'home'});
+    if (Z.mech === 'heart' && rng() < .65) p.heart = true;
+    if (Z.mech === 'trash' && rng() < .6) p.trash = true;
+    if (Z.mech === 'fog') p.fog = true;
+    if (Z.mech === 'mate') { s *= 1.3; p.mate = [(rng() - .5) * s, (rng() - .5) * s]; }
+    if (Z.mech === 'target') { p.target = true; if (zi > 0 && rng() < .3) { p.type = 'rush'; p.e = '🚨'; p.n = '紧急需求'; p.c = '#ef9a9a'; } }
+    if (Z.mech === 'grow') { if (zi === 0) growS = 40; growS = lastPerfect ? Math.min(46, growS * 1.35) : Math.max(15, growS * .82); s = growS; if (lastPerfect && zi > 0) p.grown = true; }
+    p.s = s;
+  }
+  p.s0 = p.s;
+  wind = (Z.mech === 'wind' && zi < 5) ? Math.round((rng() - .5) * 30) / 100 : 0;
+  return p;
+}
+function newGame() {
+  rng = mulberry32(SEED); score = 0; combo = 0; fx = []; revived = false; gen = 0; prog = 0; cards = Array(8).fill(0); wind = 0; growS = 40; lastPerfect = false; windRevived = {};
+  stats = {perfect: 0, maxCombo: 0, bonus: 0, jumps: 0, good: 0, stations: 0};
+  const first = {x: 0, z: 0, s: 46, s0: 46, h: 36, cyl: false, type: 'start', e: '🏁', n: '出发', c: '#ffe0b2', sq: 1, zone: 0};
+  plats = [first]; cur = first; nxt = genPlat(first); plats.push(nxt);
+  player = {x: 0, z: 0, y: first.h, rot: 0, squash: 1};
+  state = 'idle'; waitT = 0; bgCol = ZONES[0].bg; focusCam(true); renderCards();
+  showBanner(0);
+}
+function showBanner(zone) { const Z = ZONES[zone]; banner = {t1: Z.icon + ' 第 ' + (Math.floor((gen - 1) / 6) + 1) + ' 站 · ' + Z.v, t2: Z.tip, life: 3.2}; }
+function focusCam(snap) { const [a, b] = raw((cur.x + nxt.x) / 2, 0, (cur.z + nxt.z) / 2); camT = {x: a, y: b}; if (snap) cam = {...camT}; }
+function renderCards() {
+  $('cards').innerHTML = ZONES.map((Z, i) => `<div class="${cards[i] === 2 ? 'g' : cards[i] === 1 ? 's' : ''}" title="${Z.v}">${Z.icon}<small>${cards[i] === 2 ? '🥇' : cards[i] === 1 ? '🥈' : '—'}</small><small>${Z.v.slice(0, 4)}</small></div>`).join('');
+}
+
+// ---------- 输入 ----------
+function down() { if (state !== 'idle') return; state = 'charge'; pressT = performance.now(); waitT = 0; chargeStart(); }
+function up() { if (state !== 'charge') return; chargeStop(); jump(Math.min(1400, performance.now() - pressT) * .36); }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+addEventListener('pointerup', up);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) down(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') up(); });
+
+// ---------- 跳跃 ----------
+let J = null;
+function onPlat(p, x, z) { const dx = x - p.x, dz = z - p.z; return p.cyl ? Math.hypot(dx, dz) <= p.s : Math.abs(dx) <= p.s && Math.abs(dz) <= p.s; }
+function aimPoint(dist) { const dx = nxt.x - cur.x, dz = nxt.z - cur.z, L = Math.hypot(dx, dz); return [player.x + dx / L * dist, player.z + dz / L * dist]; }
+function jump(dist, target) {
+  stats.jumps++;
+  const [tx, tz] = target || aimPoint(dist * (1 + wind));
+  let land = null; if (onPlat(nxt, tx, tz)) land = nxt; else if (onPlat(cur, tx, tz)) land = cur;
+  J = {t: 0, T: 520, x0: player.x, z0: player.z, y0: player.y, x1: tx, z1: tz, y1: land ? land.h : player.y, land};
+  state = 'jump'; cur.sq = 1; player.squash = 1; tone(500, .08, 'triangle', .06, 800);
+}
+function landed() {
+  const p = J.land; J = null;
+  if (!p) { state = 'fall'; sfx.fall(); return; }
+  player.rot = 0;
+  if (p === cur) { state = 'idle'; sfx.land(); return; }
+  const perfect = Math.hypot(player.x - p.x, player.z - p.z) < p.s * .3;
+  cur = p; lastPerfect = perfect;
+  let gain = 1;
+  if (perfect) { combo++; gain = 2 * combo; stats.perfect++; stats.maxCombo = Math.max(stats.maxCombo, combo); sfx.perfect(combo); fx.push({t: 'ring', p, life: .6}); }
+  else { combo = 0; sfx.land(); }
+  // 本站玩法
+  const Z = ZONES[p.zone], tags = [];
+  if (p.type !== 'station') {
+    if (p.heart) { p.heart = false; prog++; gain += 2; tags.push('💗 收到用户心声'); }
+    if (p.trash) { p.trash = false; prog++; gain += 3; tags.push('🗑 顺手处理了'); }
+    if (p.fog) { prog++; tags.push('🤝 相信队友'); }
+    if (p.mate) { const [mx, mz] = p.mate; if (Math.hypot(player.x - p.x - mx, player.z - p.z - mz) < 20) { prog++; gain += 3; tags.push('🙌 击掌'); } }
+    if (p.target && perfect) { gain *= 3; prog++; tags.push('🎯 命中靶心 ×3'); }
+    if (Z.mech === 'aim' && perfect) prog++;
+    if (Z.mech === 'wind' || Z.mech === 'grow') prog++;
+    if (p.type === 'tea') { gain += 5; stats.bonus++; tags.push('🧋 奶茶续命'); }
+    if (p.type === 'rush') { toast('🚨 紧急需求!台子在缩小,快跳!'); sfx.alarm(); p.shrinking = true; }
+    if (tags.length) setTimeout(sfx.bonus, 120);
+  }
+  score += gain;
+  floatTxt((tags.length ? tags.join(' ') + ' ' : perfect ? (combo > 1 ? '完美 ×' + combo + ' ' : '完美 ') : '') + '+' + gain);
+  waitT = 0;
+  nxt = genPlat(cur); plats.push(nxt); if (plats.length > 8) plats.shift();
+  focusCam();
+  if (p.type === 'station') { state = 'quiz'; sfx.station(); if (autoRun === 'station') setAuto(null); setTimeout(() => quiz(p), 500); }
+  else state = 'idle';
+}
+
+// ---------- 站台:情景题 + 卡片 ----------
+function quiz(p) {
+  const Z = ZONES[p.zone], q = Z.quiz, swap = Math.random() < .5, opts = swap ? [q.bad, q.good] : [q.good, q.bad];
+  open(`<h3 style="margin:0 0 6px">🚉 到站:${Z.icon} ${Z.v}</h3><div style="font-size:15px;margin-bottom:6px"><b>${q.q}</b></div>
+    ${opts.map((o, i) => `<button class="opt" data-i="${i}">${'AB'[i]}. ${o}</button>`).join('')}
+    <div style="font-size:12px;color:#999;margin-top:4px">没有标准答案,选你真实会做的。</div>`);
+  document.querySelectorAll('#obox .opt').forEach(b => b.onclick = () => answer(p, opts[+b.dataset.i] === q.good));
+  if (autoRun === 'all') setTimeout(() => { if (autoRun === 'all') answer(p, true); }, 900);
+}
+function answer(p, good) {
+  const Z = ZONES[p.zone], q = Z.quiz, gold = prog >= Z.goal, pg = 68 + Math.floor(Math.random() * 22);
+  const add = good ? 5 : 2; score += add; if (good) stats.good++; stats.stations++;
+  cards[p.zone] = Math.max(cards[p.zone], gold ? 2 : 1); renderCards();
+  const nz = (p.zone + 1) % 8, N = ZONES[nz];
+  open(`<h3 style="margin:0 0 6px">${good ? '👍 和大多数同事想的一样' : '🤔 也是一种想法'}</h3>
+    <div style="font-size:13px">A 更推荐:<b>${q.good}</b></div>
+    <div class="pct"><i style="width:${pg}%"></i></div><div style="font-size:12px;color:#888;margin-top:-4px">${pg}% 的同事这么选(演示数据)</div>
+    <div style="font-size:13px;margin:6px 0">💬 ${q.why}</div>
+    <div style="text-align:center;margin:8px 0;font-size:15px">获得 ${gold ? '🥇 金卡' : '🥈 银卡'}「${Z.icon} ${Z.v}」 +${add} 分<br>
+    <span style="font-size:12px;color:#888">本站任务:${Z.task}(${Math.min(prog, Z.goal)}/${Z.goal})</span></div>
+    <div style="background:#fff3e0;border-radius:10px;padding:6px 10px;font-size:13px">下一站:${N.icon} <b>${N.v}</b><br>${N.tip}<br>任务:${N.task}</div>
+    <button id="go">出发 →</button>`);
+  $('go').onclick = () => {
+    close(); prog = 0; bgTarget = N.bg; showBanner(nz); state = 'idle';
+    if (autoRun === 'all' && stats.stations >= 8) { setAuto(null); state = 'dead'; gameOver(true); }
+  };
+  if (autoRun === 'all') setTimeout(() => { if (autoRun === 'all' && $('go')) $('go').click(); }, 1400);
+}
+
+// ---------- 演示:自动跳 ----------
+let autoRun = null, autoPending = false;
+function setAuto(m) { autoRun = m; $('dstat').textContent = m === 'all' ? '自动通关中……(已走 ' + stats.stations + '/8 站)' : m === 'station' ? '自动跑向下一站……' : '自动模式会完美落地、完成每站任务、到站自动选推荐答案。'; }
+function autoJump() {
+  if (state !== 'idle') return;
+  // 目标点:有队友就落在队友旁边,否则落在中心
+  // 演示模式直接指定落点,保证完美落地(队友站落在队友身边,同时也在中心附近)
+  const k = nxt.mate ? .5 : 0;
+  jump(0, [nxt.x + (nxt.mate ? nxt.mate[0] * k : 0), nxt.z + (nxt.mate ? nxt.mate[1] * k : 0)]);
+}
+$('d1').onclick = () => { setAuto(null); autoJump(); };
+$('d2').onclick = () => { if (state === 'dead') return; setAuto('station'); };
+$('d3').onclick = () => { if (state === 'dead') newGame(); setAuto('all'); };
+$('d4').onclick = () => {
+  setAuto(null); cards = cards.map(() => 2); stats.stations = 8; stats.good = 8; stats.perfect = Math.max(stats.perfect, 40); stats.maxCombo = Math.max(stats.maxCombo, 12);
+  score = Math.max(score, 520); renderCards(); close(); state = 'dead'; gameOver(true);
+};
+$('d0').onclick = () => setAuto(null);
+let bgTarget = null;
+
+// ---------- 特效 ----------
+function floatTxt(s) { const [a, b] = P(player.x, player.y + 60, player.z); fx.push({t: 'txt', s, x: a, y: b, life: 1.3}); }
+
+// ---------- 绘制 ----------
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.round((n >> 16) * k)},${Math.round((n >> 8 & 255) * k)},${Math.round((n & 255) * k)})`; }
+function poly(pts, fill) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+function drawPiece(px, py, col1, col2, label, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha || 1; ctx.translate(px, py);
+  const g = ctx.createLinearGradient(-10, 0, 10, 0); g.addColorStop(0, col1); g.addColorStop(1, col2); ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(5, -26); ctx.lineTo(-5, -26); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -34, 9, 0, Math.PI * 2); ctx.fill();
+  if (label) { ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, 0, -12); }
+  ctx.restore();
+}
+function drawPlat(p) {
+  const s = p.s, h = p.h * p.sq, {x, z} = p;
+  if (s <= 1) return;
+  const hidden = p.fog && p === nxt;
+  ctx.save(); if (hidden) ctx.globalAlpha = .14;
+  if (p.cyl) {
+    const [cx, top] = P(x, h, z), [, bot] = P(x, 0, z), rx = s * Math.SQRT2 * CO, ry = s * Math.SQRT2 * SI;
+    ctx.fillStyle = shade(p.c, .72); ctx.beginPath(); ctx.ellipse(cx, bot, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, top); ctx.ellipse(cx, top, rx, ry, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(cx, top, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    poly([P(x + s, h, z - s), P(x + s, h, z + s), P(x + s, 0, z + s), P(x + s, 0, z - s)], shade(p.c, .62));
+    poly([P(x - s, h, z + s), P(x + s, h, z + s), P(x + s, 0, z + s), P(x - s, 0, z + s)], shade(p.c, .8));
+    poly([P(x - s, h, z - s), P(x + s, h, z - s), P(x + s, h, z + s), P(x - s, h, z + s)], p.c);
+  }
+  const [ex, ey] = P(x, h, z);
+  if (p.target) { [.9, .6, .3].forEach((k, i) => { ctx.fillStyle = i % 2 ? '#fff' : '#e53935'; ctx.beginPath(); ctx.ellipse(ex, ey, s * k * Math.SQRT2 * CO * .7, s * k * Math.SQRT2 * SI * .7, 0, 0, Math.PI * 2); ctx.fill(); }); }
+  else { ctx.font = Math.max(12, s * .7) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.e, ex, ey); }
+  ctx.restore();
+  if (hidden) { // 迷雾 + 队友插的旗
+    ctx.fillStyle = 'rgba(236,239,241,.9)';
+    [[-22, -6, 26], [10, -12, 24], [24, 4, 20], [-6, 10, 26]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.ellipse(ex + dx, ey + dy - h * .3, r, r * .6, 0, 0, Math.PI * 2); ctx.fill(); });
+    ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.fillText('🚩', ex + 4, ey - 6);
+  }
+  if (p.heart && !hidden) { const b = Math.sin(performance.now() / 250) * 4; ctx.font = '18px serif'; ctx.textAlign = 'center'; ctx.fillText('💗', ex, ey - 30 + b); }
+  if (p.trash) { const [tx, ty] = P(x + s * .45, h, z - s * .3); ctx.font = '16px serif'; ctx.textAlign = 'center'; ctx.fillText('🗑️', tx, ty); }
+  if (p.mate && p !== cur) { const [mx, my] = P(x + p.mate[0], h, z + p.mate[1]); drawPiece(mx, my, '#64b5f6', '#1565c0', '队友'); }
+  if (p.mate && p === cur) { const [mx, my] = P(x + p.mate[0], h, z + p.mate[1]); drawPiece(mx, my, '#64b5f6', '#1565c0', '队友', .5); }
+  if (p.grown && p === nxt) { ctx.font = '14px serif'; ctx.fillText('🌱', ex + 16, ey - 14); }
+  if (p === nxt || p === cur) { ctx.font = '11px sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.textAlign = 'center'; const [, by] = P(x + s, 0, z + s); ctx.fillText(hidden ? '??? 迷雾中' : p.n, ex, by + 12); }
+}
+function drawPlayer() {
+  const {x, y, z} = player, base = J ? Math.min(J.y0, J.y1) : (state === 'fall' ? -999 : y);
+  if (base > -100) { const [sx, sy] = P(x, base, z); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(sx, sy, 11, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+  const [px, py] = P(x, y, z);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(player.rot); ctx.scale(1 + (1 - player.squash) * .5, player.squash);
+  drawPiece(0, 0, '#ff8a1f', '#d84f00', 'mi'); ctx.restore();
+  if (state === 'idle' && cur.type === 'home' && !cur.done && waitT > 0) { ctx.strokeStyle = '#ff6900'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 58, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, waitT / 2000)); ctx.stroke(); }
+}
+function mix(a, b, k) { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16); const c = [16, 8, 0].map(s => Math.round(((A >> s) & 255) * (1 - k) + ((B >> s) & 255) * k)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function draw() {
+  if (bgTarget) { bgCol = mix(bgCol, bgTarget, .05); if (bgCol === bgTarget) bgTarget = null; }
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, bgCol); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  [...plats].sort((a, b) => (a.x + a.z) - (b.x + b.z)).forEach(drawPlat);
+  // 工程师思维:预测落点
+  const Zn = ZONES[nxt.zone];
+  if (state === 'charge' && Zn.mech === 'aim' && nxt.type !== 'station') {
+    const [ax, az] = aimPoint(Math.min(1400, performance.now() - pressT) * .36), [px, py] = P(ax, nxt.h, az);
+    ctx.strokeStyle = '#1565c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, 8, 4.6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px - 12, py); ctx.lineTo(px + 12, py); ctx.moveTo(px, py - 7); ctx.lineTo(px, py + 7); ctx.stroke();
+  }
+  fx.forEach(f => { if (f.t === 'ring') { const [x, y] = P(f.p.x, f.p.h, f.p.z), k = 1 - f.life / .6; ctx.strokeStyle = `rgba(255,255,255,${f.life})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 10 + k * 40, 6 + k * 23, 0, 0, Math.PI * 2); ctx.stroke(); } });
+  drawPlayer();
+  fx.forEach(f => { if (f.t === 'txt') { ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#ff6900'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(f.s, f.x, f.y); ctx.fillText(f.s, f.x, f.y); ctx.globalAlpha = 1; } });
+  // HUD
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#333'; ctx.font = 'bold 38px sans-serif'; ctx.fillText(score, 16, 12);
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#8a5a2e'; ctx.fillText('最高 ' + Math.max(best, score) + (combo > 1 ? '  连续完美 ×' + combo : ''), 18, 54);
+  const left = 6 - ((gen - 1) % 6) - 1;
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(12, 72, 230, 44); ctx.fillStyle = '#333';
+  ctx.font = 'bold 13px sans-serif'; ctx.fillText(Zn.icon + ' ' + Zn.v + (nxt.type === 'station' ? ' · 下一个是站台' : ' · 距站台 ' + (left + 1) + ' 个台子'), 18, 77);
+  ctx.font = '12px sans-serif'; ctx.fillStyle = prog >= Zn.goal ? '#2e7d32' : '#555'; ctx.fillText((prog >= Zn.goal ? '✅ ' : '任务:') + Zn.task + ' ' + Math.min(prog, Zn.goal) + '/' + Zn.goal, 18, 97);
+  if (wind) { ctx.fillStyle = '#1565c0'; ctx.font = 'bold 13px sans-serif'; ctx.fillText('🌬 ' + (wind > 0 ? '顺风 +' : '逆风 ') + Math.round(wind * 100) + '% 距离', 18, 124); }
+  if (state === 'charge') { const k = Math.min(1, (performance.now() - pressT) / 1400); ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.fillRect(W - 28, 20, 10, 120); ctx.fillStyle = '#ff6900'; ctx.fillRect(W - 28, 140 - 120 * k, 10, 120 * k); }
+  if (banner && banner.life > 0) {
+    ctx.globalAlpha = Math.min(1, banner.life); ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(20, H - 120, W - 40, 70);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 18px sans-serif'; ctx.fillText(banner.t1, W / 2, H - 110);
+    ctx.font = '13px sans-serif'; ctx.fillText(banner.t2, W / 2, H - 80); ctx.globalAlpha = 1;
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(50, now - last); last = now;
+  cam.x += (camT.x - cam.x) * .08; cam.y += (camT.y - cam.y) * .08;
+  if (banner) banner.life -= dt / 1000;
+  if (state === 'charge') { const k = Math.min(1, (now - pressT) / 1400); cur.sq = 1 - .35 * k; player.squash = 1 - .35 * k; player.y = cur.h * cur.sq; }
+  if (state === 'jump' && J) {
+    J.t += dt; const k = Math.min(1, J.t / J.T);
+    player.x = J.x0 + (J.x1 - J.x0) * k; player.z = J.z0 + (J.z1 - J.z0) * k;
+    player.y = J.y0 + (J.y1 - J.y0) * k + Math.sin(Math.PI * k) * 130;
+    player.rot = ((J.x1 - J.x0) < -1 ? -1 : 1) * Math.PI * 2 * k;
+    if (cur.sq < 1) cur.sq = Math.min(1, cur.sq + dt / 120);
+    if (k >= 1) landed();
+  }
+  if (state === 'fall') {
+    player.y -= dt * .6; player.rot += dt * .006;
+    if (player.y < -260) {
+      const Z = ZONES[nxt.zone];
+      if (Z.mech === 'wind' && !windRevived[nxt.sidx]) { windRevived[nxt.sidx] = true; reset(); toast('💪 坚韧乐观:跌倒了,爬起来再跳!'); }
+      else { state = 'dead'; gameOver(); }
+    }
+  }
+  if (state === 'idle' && cur.type === 'home' && !cur.done) { waitT += dt; if (waitT >= 2000) { cur.done = true; score += 10; stats.bonus++; floatTxt('🏠 准点下班!+10'); sfx.bonus(); } }
+  if (cur.shrinking && (state === 'idle' || state === 'charge')) {
+    cur.s = Math.max(0, cur.s - cur.s0 * dt / 3000);
+    if (!onPlat(cur, player.x, player.z)) { chargeStop(); state = 'fall'; sfx.fall(); toast('🚨 被紧急需求淹没了……'); }
+  }
+  if (autoRun && state === 'idle' && !autoPending && $('ov').style.display !== 'flex') {
+    autoPending = true; if (autoRun === 'all') setAuto('all');
+    setTimeout(() => { autoPending = false; if (autoRun && state === 'idle') autoJump(); }, 300);
+  }
+  fx = fx.filter(f => (f.life -= dt / 1000) > 0);
+  fx.forEach(f => { if (f.t === 'txt') f.y -= dt * .04; });
+  draw(); requestAnimationFrame(loop);
+}
+function reset() { if (cur.shrinking) { cur.shrinking = false; cur.s = cur.s0; } player.x = cur.x; player.z = cur.z; player.y = cur.h; player.rot = 0; player.squash = 1; state = 'idle'; combo = 0; }
+
+// ---------- 结束 ----------
+function persona() {
+  let bi = -1, bv = 0; cards.forEach((c, i) => { if (c >= bv && c > 0) { bv = c; bi = i; } });
+  return bi < 0 ? null : ZONES[bi];
+}
+function gameOver(won) {
+  if (score > best) { best = score; localStorage.setItem('jump2Best', best); }
+  const Pz = persona(), g = cards.filter(c => c === 2).length, s = cards.filter(c => c === 1).length, beat = Math.min(99, Math.round(score * 1.1 + g * 4));
+  if (won) { revived = true; sfx.station(); }
+  open(`<h3 style="margin-top:0">${won ? '🎉 八站全部通关!' : '掉下去了!'}</h3>
+    <div style="text-align:center">得分 <b style="font-size:26px;color:#ff6900">${score}</b>${score >= best && score > 0 ? ' 🎉 新纪录' : ''}<br>
+    走过 ${stats.stations} 站 · 🥇 ${g} 张 · 🥈 ${s} 张<br>
+    ${Pz ? `今天的你最像:<b>${Pz.icon}「${Pz.persona}」</b>` : '还没到第一站,再来一局'}</div>
+    <div style="font-size:13px;color:#666;margin-top:6px">完美 ${stats.perfect} 次,最高连续 ×${stats.maxCombo};情景题和多数同事一致 ${stats.good}/${stats.stations}<br>
+    打败了 ${beat}% 的同事(演示数据),为研发一队贡献 ${score} 分</div>
+    ${revived ? '' : '<button id="rv">🙋 找同事拉一把(每局 1 次)</button>'}
+    <button id="ps" class="g">🖼 战报海报</button><button id="ag" class="g">再来一局</button>`);
+  if (!revived) $('rv').onclick = () => { revived = true; close(); reset(); toast('🙋 ' + MATES[Math.floor(Math.random() * MATES.length)] + ' 把你拉了回来!'); };
+  $('ag').onclick = () => { close(); newGame(); };
+  $('ps').onclick = () => poster(Pz, beat);
+}
+function poster(Pz, beat) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 800; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 800); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 800);
+  g.fillStyle = '#fff'; g.fillRect(40, 150, 460, 590);
+  g.textAlign = 'center'; g.font = 'bold 40px sans-serif'; g.fillText('跳一跳 · 价值观八站', 270, 85);
+  g.font = '22px sans-serif'; g.fillText('今日地图 #' + SEED, 270, 122);
+  g.font = '80px serif'; g.fillText(Pz ? Pz.icon : '🦘', 270, 260);
+  g.fillStyle = '#333'; g.font = 'bold 28px sans-serif'; g.fillText(Pz ? '今天的我:「' + Pz.persona + '」' : '再接再厉', 270, 320);
+  g.fillStyle = '#ff6900'; g.font = 'bold 84px sans-serif'; g.fillText(score, 270, 420);
+  g.fillStyle = '#555'; g.font = '22px sans-serif'; g.fillText('走过 ' + stats.stations + ' 站 · 打败了 ' + beat + '% 的同事', 270, 465);
+  ZONES.forEach((Z, i) => {
+    const x = 85 + (i % 4) * 123, y = 520 + Math.floor(i / 4) * 95;
+    g.fillStyle = cards[i] === 2 ? '#fff8e1' : cards[i] === 1 ? '#eceff1' : '#f5f5f5'; g.fillRect(x - 52, y - 40, 104, 82);
+    g.globalAlpha = cards[i] ? 1 : .3; g.font = '30px serif'; g.fillStyle = '#333'; g.fillText(Z.icon, x, y);
+    g.font = '15px sans-serif'; g.fillText((cards[i] === 2 ? '🥇' : cards[i] === 1 ? '🥈' : '') + Z.v, x, y + 30); g.globalAlpha = 1;
+  });
+  g.font = '18px sans-serif'; g.fillStyle = '#999'; g.fillText('为研发一队贡献 ' + score + ' 分 · 来挑战我', 270, 720);
+  const a = document.createElement('a'); a.download = '跳一跳价值观战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+
+setInterval(() => {
+  const m = MATES[Math.floor(Math.random() * MATES.length)];
+  const acts = ['拿到了 🥇「信任第一」', '在迷雾里连跳 3 次', '集齐了 8 张卡', '和队友击掌了 2 次', '今天最像「用户的朋友」', '被 🚨 紧急需求淹没了'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 3000);
+
+newGame(); requestAnimationFrame(loop);
+</script></body></html>

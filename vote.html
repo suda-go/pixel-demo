@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案三:投票定稿后拼图</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:12px;background:#f5f5f5}
+  canvas{border:2px solid #333;background:#fff}
+  .card{display:inline-block;margin:8px;padding:8px;background:#fff;border-radius:8px}
+  #palette span{display:inline-block;width:32px;height:32px;margin:3px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:6px 12px;margin:4px}
+  #log{font-size:13px;color:#555;min-height:20px}
+  #paint{display:none}
+</style></head><body>
+<h3>方案三:战区投票定稿,再一起拼</h3>
+
+<div id="vote">
+  <div>第一步:你们战区要画什么?投一票(同事们的票在实时增加)</div>
+  <div id="cards"></div>
+  <button id="end">结束投票,开始作画(模拟)</button>
+</div>
+
+<div id="paint">
+  <div>第二步:按投票结果作画。得票最高:<b id="win"></b> &nbsp; 完成度:<b id="pct">0%</b></div>
+  <div>我的像素币:<b id="coins">5</b> <button id="fight">打 Boss 赚 3 个币(模拟)</button></div>
+  <div id="palette"></div>
+  <canvas id="c" width="400" height="400"></canvas>
+</div>
+<div id="log"></div>
+
+<script>
+const PAL = {Y:'#fdd835', K:'#222222', R:'#e53935', W:'#ffffff', B:'#6d4c41'};
+const ART = {
+  '笑脸': ['..YYYYYY..','.YYYYYYYY.','YYKYYYYKYY','YYKYYYYKYY','YYYYYYYYYY','YKYYYYYYKY','YYKKKKKKYY','.YYYYYYYY.','..YYYYYY..','..........'],
+  '爱心': ['..RR..RR..','.RRRRRRRR.','RRRRRRRRRR','RRRRRRRRRR','RRRRRRRRRR','.RRRRRRRR.','..RRRRRR..','...RRRR...','....RR....','..........'],
+  '小房子': ['....RR....','...RRRR...','..RRRRRR..','.RRRRRRRR.','RRRRRRRRRR','.WWWWWWWW.','.WKKWWBBW.','.WKKWWBBW.','.WWWWWBBW.','.WWWWWBBW.']
+};
+const names = Object.keys(ART), votes = [3, 5, 2];
+const M = 10, P = 40;
+let myVote = -1;
+
+function thumb(name) {
+  const c = document.createElement('canvas'); c.width = c.height = 100; const g = c.getContext('2d');
+  ART[name].forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = PAL[ch]; g.fillRect(x*10, y*10, 10, 10); } }));
+  return c;
+}
+const cardBox = document.getElementById('cards'), counts = [];
+names.forEach((n, i) => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.appendChild(thumb(n));
+  d.insertAdjacentHTML('beforeend', `<div>${n}:<b id="v${i}">0</b> 票</div>`);
+  const b = document.createElement('button'); b.textContent = '投给它';
+  b.onclick = () => { if (myVote >= 0) return say('你已经投过票了。'); myVote = i; votes[i]++; show(); say('已投票:' + n); };
+  d.appendChild(b); cardBox.appendChild(d);
+});
+const show = () => votes.forEach((v, i) => document.getElementById('v' + i).textContent = v);
+show();
+const voteTimer = setInterval(() => { votes[Math.floor(Math.random() * 3)]++; show(); }, 400);
+
+// ---- 作画阶段 ----
+let art, ok = 0;
+const grid = Array.from({length: M}, () => Array(M).fill(null));
+let coins = 5, cur = 'R';
+const say = t => document.getElementById('log').textContent = t;
+const setCoins = n => { coins = n; document.getElementById('coins').textContent = n; };
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const tgt = (x, y) => art[y][x] === '.' ? null : art[y][x];
+
+function draw() {
+  let done = 0, total = 0;
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+    const t = tgt(x, y), v = grid[y][x];
+    ctx.fillStyle = '#f3f3f3'; ctx.fillRect(x*P, y*P, P, P);
+    if (t) { total++; if (v === t) done++; }
+    if (v) { ctx.fillStyle = PAL[v]; ctx.fillRect(x*P, y*P, P, P); }
+    else if (t) { ctx.globalAlpha = .3; ctx.fillStyle = PAL[t]; ctx.fillRect(x*P, y*P, P, P); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#888'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t, x*P+P/2, y*P+P/2+4); }
+    if (v && t && v !== t) { ctx.strokeStyle = 'red'; ctx.beginPath(); ctx.moveTo(x*P+8, y*P+8); ctx.lineTo(x*P+P-8, y*P+P-8); ctx.stroke(); }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,.08)';
+  for (let i = 0; i <= M; i++) { ctx.beginPath(); ctx.moveTo(i*P,0); ctx.lineTo(i*P,M*P); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0,i*P); ctx.lineTo(M*P,i*P); ctx.stroke(); }
+  const p = Math.round(done / total * 100);
+  document.getElementById('pct').textContent = p + '%';
+  if (p === 100) say('拼成了!这是全战区自己选出来的画。');
+}
+
+document.getElementById('end').onclick = () => {
+  clearInterval(voteTimer);
+  const w = votes.indexOf(Math.max(...votes)); art = ART[names[w]];
+  document.getElementById('win').textContent = names[w] + '(' + votes[w] + ' 票)';
+  document.getElementById('vote').style.display = 'none';
+  document.getElementById('paint').style.display = 'block';
+  const pal = document.getElementById('palette');
+  Object.keys(PAL).forEach(k => {
+    const s = document.createElement('span'); s.style.background = PAL[k]; if (k === cur) s.className = 'on';
+    s.onclick = () => { cur = k; [...pal.children].forEach(e => e.className = ''); s.className = 'on'; };
+    pal.appendChild(s);
+  });
+  say('字母是该格应涂的颜色(R 红 Y 黄 K 黑 W 白 B 棕),淡色是提示。');
+  draw();
+  setInterval(() => {  // 同事机器人
+    const todo = []; for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) if (tgt(x, y) && grid[y][x] !== tgt(x, y)) todo.push([x, y]);
+    if (todo.length) { const [x, y] = todo[Math.floor(Math.random() * todo.length)]; grid[y][x] = tgt(x, y); draw(); }
+  }, 500);
+};
+cv.onclick = e => {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * M), y = Math.floor((e.clientY - r.top) / r.height * M);
+  if (coins <= 0) return say('没有像素币了,去打 Boss 赚。');
+  grid[y][x] = cur; setCoins(coins - 1); draw(); say('已涂色。');
+};
+document.getElementById('fight').onclick = () => { setCoins(coins + 3); say('获得 3 个像素币。'); };
+</script></body></html>

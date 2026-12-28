@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>战区对抗 2.0</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:12px;background:#f5f5f5}
+  canvas{border:2px solid #333;cursor:crosshair;max-width:96vw}
+  #palette span{display:inline-block;width:32px;height:32px;margin:3px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:6px 12px;margin:3px;cursor:pointer}
+  .bars{width:480px;max-width:92vw;margin:6px auto;text-align:left;font-size:13px}
+  .bar{height:14px;background:#ddd;border-radius:7px;overflow:hidden;margin:2px 0 6px}.bar i{display:block;height:100%;width:0;transition:width .2s}
+  #tip{font-size:13px;color:#333;min-height:18px}
+  #feed{width:480px;max-width:92vw;margin:6px auto;text-align:left;font-size:12px;color:#666;min-height:90px}
+  #log{font-size:13px;color:#555;min-height:20px}
+  .legend{font-size:12px;color:#555}
+  #timer{font-size:20px;font-weight:bold;color:#ff6900}
+  #boss{font-size:15px;background:#fff3e0;border:2px solid #ff6900;border-radius:8px}
+  .mode label{margin:0 6px;font-size:14px}
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px}
+  #result{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center}
+  #result>div{background:#fff;border-radius:12px;padding:20px 28px;max-width:360px;text-align:left;line-height:1.7}
+</style></head><body>
+<h3>战区对抗 2.0</h3>
+<div>剩余时间 <span id="timer">3:00</span> &nbsp;|&nbsp;
+  <span style="color:#1e88e5">■</span> 研发区(你方) <span style="color:#8e24aa">■</span> 市场区 <span style="color:#555">■</span> 捣乱者 &nbsp;金框=守护 &nbsp;🔥=着火区(涂对 +1 币、算 2 分)</div>
+<div class="bars">
+  研发区 <b id="s0">0</b> 分<div class="bar"><i id="b0" style="background:#1e88e5"></i></div>
+  市场区 <b id="s1">0</b> 分<div class="bar"><i id="b1" style="background:#8e24aa"></i></div>
+</div>
+<div>币:<b id="coins">6</b> &nbsp; 连击:<b id="streak">0</b>
+  <button id="boss">👾 Boss 血量 <b id="hp">15</b>(连点打它,击败 +4 币)</button></div>
+<div class="mode">工具:
+  <label><input type="radio" name="m" value="paint" checked>🖌 涂色</label>
+  <label><input type="radio" name="m" value="like">👍 点赞队友(每 3 赞 +1 币)</label>
+  <label><input type="radio" name="m" value="guard">🛡 加固己方对格(2 币)</label>
+</div>
+<div id="palette"></div>
+<div>
+  <button id="rally">📣 战区喊话(同事加速 8 秒)</button>
+  <button id="guardian">🧹 守护者一键恢复 <span id="cd"></span></button>
+</div>
+<canvas id="c" width="480" height="480"></canvas>
+<div id="tip">鼠标移到格子上,看是谁涂的。</div>
+<div id="log">3 分钟内,比谁拿到更多分。先攒币,再抢占着火区和对手的格子。</div>
+<div id="feed"></div>
+<div id="toast"></div>
+<div id="result"><div id="rbox"></div></div>
+<script src="common.js"></script>
+<script>
+const TEAM = [{n:'研发区', c:'#1e88e5'}, {n:'市场区', c:'#8e24aa'}, {n:'捣乱者', c:'#555555'}];
+const NAMES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack'];
+const SHOUT = ['兄弟们守住 mi 的那一点!', '研发区冲啊,别让市场区抢走!', '修一下红叉,拜托了!', '先补白色,再补橙色!'];
+const meta = Array.from({length: N}, () => Array(N).fill(null)); // {owner,name,t,guard,liked}
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const feed = [], stats = {painted:0, stolen:0, repaired:0, likes:0, bosses:0, fire:0, best:0};
+let over = false, streak = 0, likeCount = 0, bossHp = 15, bossMax = 15, rallyUntil = 0, cdUntil = 0;
+let tLeft = 180, fire = null;
+const ok = (x, y) => grid[y][x] === target[y][x];
+const mode = () => document.querySelector('input[name=m]:checked').value;
+setCoins(6);
+
+const log = t => { feed.unshift(t); feed.length = Math.min(feed.length, 7); document.getElementById('feed').innerHTML = feed.map(s => '· ' + s).join('<br>'); };
+let toastT; function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => e.style.opacity = 0, 2000); }
+const inFire = (x, y) => fire && x >= fire.x && x < fire.x + 3 && y >= fire.y && y < fire.y + 3;
+function paint(x, y, c, owner, name) { grid[y][x] = c; meta[y][x] = {owner, name, t: Date.now(), guard: false, liked: false}; }
+
+function draw() {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    drawCell(ctx, x, y, true);
+    const m = meta[y][x];
+    if (m) {
+      ctx.fillStyle = TEAM[m.owner].c; ctx.fillRect(x*S + 1, y*S + 1, 6, 6);
+      if (m.guard) { ctx.strokeStyle = '#d4a017'; ctx.lineWidth = 2; ctx.strokeRect(x*S + 1, y*S + 1, S - 2, S - 2); ctx.lineWidth = 1; }
+      if (m.liked) { ctx.fillStyle = '#e53935'; ctx.font = '9px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('♥', x*S + 11, y*S + 18); }
+    }
+  }
+  if (fire) { ctx.fillStyle = 'rgba(255,60,0,.18)'; ctx.fillRect(fire.x*S, fire.y*S, 3*S, 3*S);
+    ctx.strokeStyle = '#ff3c00'; ctx.setLineDash([4, 3]); ctx.strokeRect(fire.x*S, fire.y*S, 3*S, 3*S); ctx.setLineDash([]);
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔥', (fire.x + 1.5)*S, (fire.y + 1.5)*S + 6); }
+  drawGridLines(ctx);
+  const sc = score();
+  [0, 1].forEach(i => { document.getElementById('s' + i).textContent = sc[i]; document.getElementById('b' + i).style.width = Math.min(100, sc[i] / cells.length * 100) + '%'; });
+  document.getElementById('streak').textContent = streak;
+  document.getElementById('hp').textContent = bossHp;
+}
+function score() {
+  const sc = [0, 0];
+  cells.forEach(([x, y]) => { const m = meta[y][x]; if (m && m.owner < 2 && ok(x, y)) sc[m.owner] += inFire(x, y) ? 2 : 1; });
+  return sc;
+}
+
+// ---- 玩家操作 ----
+makePalette(document.getElementById('palette'), COLORS, i => color = i);
+cv.onclick = e => {
+  if (over) return;
+  const [x, y] = cellAt(cv, e), m = meta[y][x], md = mode();
+  if (md === 'like') {
+    if (!m || m.owner !== 0 || m.name === '你') return say('点赞只能点研发区同事涂的格子。');
+    if (m.liked) return say('这一格已经点过赞了。');
+    m.liked = true; stats.likes++; likeCount++;
+    log('你给 ' + m.name + ' 点了赞');
+    if (likeCount % 3 === 0) { setCoins(coins + 1); toast('互助奖励 +1 币'); }
+    return draw();
+  }
+  if (md === 'guard') {
+    if (!m || m.owner !== 0 || !ok(x, y)) return say('只能加固己方已涂对的格子。');
+    if (m.guard) return say('已经是守护状态。');
+    if (coins < 2) return say('加固需要 2 个币。');
+    m.guard = true; setCoins(coins - 2); log('你加固了一格'); return draw();
+  }
+  const cost = m && m.guard ? 2 : 1;
+  if (coins < cost) return say('币不够(这一格需要 ' + cost + ' 个)。去打 Boss 或给队友点赞。');
+  if (m && m.owner === 0 && grid[y][x] === color) return say('这一格已经是这个颜色了。');
+  const wasWrong = grid[y][x] && !ok(x, y), wasRival = m && m.owner === 1;
+  paint(x, y, color, 0, '你'); setCoins(coins - cost); stats.painted++;
+  if (ok(x, y)) {
+    streak++; stats.best = Math.max(stats.best, streak);
+    if (wasWrong) stats.repaired++;
+    if (wasRival) { stats.stolen++; log('你抢下了市场区的一格'); }
+    if (inFire(x, y)) { stats.fire++; setCoins(coins + 1); toast('🔥 着火区涂对,+1 币'); }
+    if (streak % 5 === 0) { setCoins(coins + 2); toast('连击 ' + streak + '!+2 币'); }
+  } else { streak = 0; say('颜色和目标不一样,连击中断。'); }
+  draw();
+};
+cv.onmousemove = e => {
+  const [x, y] = cellAt(cv, e), m = meta[y] && meta[y][x];
+  document.getElementById('tip').textContent = m
+    ? `(${x},${y}) 由 ${TEAM[m.owner].n} 的「${m.name}」涂于 ${Math.round((Date.now() - m.t) / 1000)} 秒前` + (m.guard ? ',已守护' : '') + (target[y][x] && !ok(x, y) ? ',颜色错误' : '')
+    : `(${x},${y}) 还没有人涂`;
+};
+
+// Boss 小游戏
+document.getElementById('boss').onclick = () => {
+  if (over) return;
+  bossHp--;
+  if (bossHp <= 0) { stats.bosses++; setCoins(coins + 4); toast('Boss 被击败!+4 币'); log('你击败了一个 Boss'); bossMax += 5; bossHp = bossMax; }
+  draw();
+};
+// 喊话
+document.getElementById('rally').onclick = () => {
+  if (over || Date.now() < rallyUntil + 7000) return say('喊话刚刚用过,稍后再试。');
+  rallyUntil = Date.now() + 8000; log('📣 你:' + pick(SHOUT) + '(同事加速)'); toast('同事们加速 8 秒');
+};
+// 守护者
+document.getElementById('guardian').onclick = () => {
+  if (over || Date.now() < cdUntil) return;
+  let n = 0;
+  cells.forEach(([x, y]) => { if (grid[y][x] && !ok(x, y)) { paint(x, y, target[y][x], 0, '你(守护者)'); n++; } });
+  stats.repaired += n; cdUntil = Date.now() + 10000;
+  if (n) { log('守护者恢复了 ' + n + ' 个被破坏的格子'); toast('恢复了 ' + n + ' 格'); } else say('目前没有被破坏的格子。');
+  draw();
+};
+setInterval(() => { const r = Math.ceil((cdUntil - Date.now()) / 1000); document.getElementById('cd').textContent = r > 0 ? '(' + r + 's)' : ''; }, 500);
+
+// ---- 自动机制 ----
+setInterval(() => cells.forEach(([x, y]) => { const m = meta[y][x]; if (m && m.owner < 2 && ok(x, y) && !m.guard && Date.now() - m.t > 8000) m.guard = true; }), 1000);
+
+// 着火区:每 18 秒换一块,持续 14 秒
+function newFire() {
+  const opts = [];
+  for (let y = 0; y < N - 2; y++) for (let x = 0; x < N - 2; x++) {
+    let k = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (target[y + j][x + i]) k++;
+    if (k >= 8) opts.push({x, y});
+  }
+  fire = pick(opts); log('🔥 着火区出现了,尽快涂对!');
+  setTimeout(() => { fire = null; draw(); }, 14000);
+}
+setTimeout(newFire, 5000); setInterval(newFire, 18000);
+
+// 机器人
+function teamBot(owner, honest, stealRate) {
+  let x, y;
+  const steal = cells.filter(([a, b]) => { const m = meta[b][a]; return m && m.owner !== owner && m.owner < 2 && !m.guard; });
+  if (steal.length && Math.random() < stealRate) [x, y] = pick(steal);
+  else {
+    let todo = cells.filter(([a, b]) => !ok(a, b) && !(meta[b][a] && meta[b][a].guard));
+    const hot = todo.filter(([a, b]) => inFire(a, b)); if (hot.length && Math.random() < 0.6) todo = hot;
+    if (!todo.length) return;
+    [x, y] = pick(todo);
+  }
+  const wasOther = meta[y][x] && meta[y][x].owner !== owner && meta[y][x].owner < 2;
+  paint(x, y, Math.random() < honest ? target[y][x] : 3 + Math.floor(Math.random() * 3), owner, pick(NAMES));
+  if (wasOther) log(owner === 1 ? '市场区抢走了一格' : '研发区同事抢回了一格');
+}
+setInterval(() => {
+  if (over) return;
+  const boost = Date.now() < rallyUntil;
+  if (Math.random() < (boost ? 1 : 0.5)) teamBot(0, 0.92, 0.15);
+  if (boost && Math.random() < 0.7) teamBot(0, 0.95, 0.2);
+  if (Math.random() < 0.7) teamBot(1, 0.92, 0.2);
+  draw();
+}, 250);
+// 队友给你点赞
+setInterval(() => {
+  if (over) return;
+  const mine = cells.filter(([x, y]) => meta[y][x] && meta[y][x].name === '你' && !meta[y][x].liked && ok(x, y));
+  if (mine.length) { const [x, y] = pick(mine); meta[y][x].liked = true; const n = pick(NAMES); setCoins(coins + 1); toast(n + ' 给你点赞,+1 币'); log(n + ' 给你点赞'); draw(); }
+}, 9000);
+// 捣乱者
+let griefUntil = 0, nextGrief = Date.now() + 10000;
+setInterval(() => {
+  if (over) return;
+  if (Date.now() > nextGrief) { griefUntil = Date.now() + 4000; nextGrief = Date.now() + 18000; log('⚠ 捣乱者出现了!可点「守护者一键恢复」'); toast('⚠ 捣乱者出现'); }
+  if (Date.now() < griefUntil) {
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = pick(cells), m = meta[y][x];
+      if (m && m.guard) continue;
+      paint(x, y, 3 + Math.floor(Math.random() * 3), 2, '匿名捣乱者');
+    }
+    draw();
+  }
+}, 400);
+
+// ---- 倒计时与结算 ----
+function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+const timer = setInterval(() => {
+  if (over) return;
+  tLeft--; document.getElementById('timer').textContent = fmt(tLeft);
+  if (tLeft <= 0 || cells.every(([x, y]) => ok(x, y))) finish();
+}, 1000);
+function finish() {
+  over = true; clearInterval(timer);
+  const sc = score(), win = sc[0] === sc[1] ? '双方打平' : (sc[0] > sc[1] ? '研发区获胜' : '市场区获胜');
+  const t = [];
+  if (stats.repaired >= 5) t.push('🧹 守护者'); if (stats.stolen >= 3) t.push('⚔ 抢地盘能手');
+  if (stats.likes >= 3) t.push('👍 气氛担当'); if (stats.bosses >= 1) t.push('👾 Boss 终结者');
+  if (stats.fire >= 3) t.push('🔥 救火队长'); if (stats.best >= 5) t.push('⚡ 连击达人');
+  if (!t.length) t.push('🙂 积极参与者');
+  document.getElementById('rbox').innerHTML = `<h3 style="margin-top:0">结算:${win}</h3>
+    研发区 ${sc[0]} 分 : 市场区 ${sc[1]} 分<br>你涂了 ${stats.painted} 格,抢下 ${stats.stolen} 格,修复 ${stats.repaired} 格<br>
+    点赞 ${stats.likes} 次,击败 Boss ${stats.bosses} 个,最高连击 ${stats.best}<br><b>你的称号:${t.join(' ')}</b><br><br>
+    <button onclick="location.reload()">再来一局</button>`;
+  document.getElementById('result').style.display = 'flex';
+}
+draw();
+</script></body></html>

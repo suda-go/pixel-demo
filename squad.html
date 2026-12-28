@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小队协作拼图 3.0</title>
+<style>
+  body{font-family:sans-serif;margin:12px;background:#f5f5f5;color:#333}
+  h3{text-align:center;margin:6px}
+  #wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start}
+  .col{width:480px;max-width:96vw}
+  .side{width:340px;max-width:96vw}
+  canvas{border:2px solid #333;cursor:crosshair;max-width:100%;display:block}
+  .card{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  #palette span{display:inline-block;width:30px;height:30px;margin:2px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:5px 10px;cursor:pointer}
+  .bar{height:10px;background:#ddd;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ff6900;transition:width .3s}
+  table{width:100%;font-size:12px;border-collapse:collapse}td,th{padding:2px 4px;text-align:left}
+  tr.me{background:#fff3e0;font-weight:bold}
+  #feed{font-size:12px;color:#666;min-height:96px}
+  #tip,#log{font-size:13px;min-height:18px;margin-top:4px}
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:9}
+  #result{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:10}
+  #result>div{background:#fff;border-radius:12px;padding:20px 28px;max-width:380px;line-height:1.7;font-size:14px}
+  details{max-width:860px;margin:6px auto;font-size:13px;background:#fff;border-radius:8px;padding:6px 10px}
+  input[type=text]{width:100%;box-sizing:border-box;padding:4px;margin:4px 0}
+</style></head><body>
+<h3>小队协作拼图 3.0(30 人小队,每人 9 格,画完需要互相审核)</h3>
+<details><summary>这一版针对的问题(点开)</summary>
+<ul style="margin:6px 0">
+<li>人多画布稀薄:每个小队一张小画布,每人有固定名额(9 格),你的格子可见。</li>
+<li>早到占便宜:名额制,每个人都保证有格子可涂,涂满名额就休息。</li>
+<li>抢地盘伤和气:取消覆盖和抢夺,战区之间只比完成度和参与率。</li>
+<li>捣乱难防:涂完先"待审核",别人确认才生效,错色会被驳回,没有一键恢复。</li>
+<li>缺协作:必须有同事审核才算数;m、i、底板三块需 3 人以上参与才能点亮。</li>
+<li>币来源与价值观无关:币来自价值观任务、被确认和审核同事。</li>
+</ul></details>
+<div id="wrap">
+ <div class="col">
+  <div class="card">币 <b id="coins">5</b> &nbsp; 我的名额 <b id="quota">9</b> 格 &nbsp; 我的格子:已确认 <b id="mc">0</b> / 待审核 <b id="mp">0</b></div>
+  <div class="card">工具:
+   <label><input type="radio" name="m" value="paint" checked>🖌 涂色</label>
+   <label><input type="radio" name="m" value="review">🔍 审核同事的格子(?号)</label>
+   <label><input type="checkbox" id="mine" checked>高亮我的格子</label>
+   <div id="palette"></div>
+  </div>
+  <canvas id="c" width="480" height="480"></canvas>
+  <div id="tip">鼠标移到格子上查看信息。</div>
+  <div id="log">先涂几格(带 ? 的格子等待审核),也去审核同事的格子。</div>
+ </div>
+ <div class="side">
+  <div class="card"><h4>价值观任务(赚币)</h4>
+   <div><b id="tv"></b>:<span id="tp"></span></div>
+   <input type="text" id="ti" placeholder="写一句话(至少 4 个字)">
+   <button id="ts">提交 +2 币</button> <span id="tn">今日剩余 3 次</span></div>
+  <div class="card"><h4>协作点亮(每块需 ≥3 人参与)</h4><div id="parts"></div></div>
+  <div class="card"><h4>战区小队对比(看完成度与参与率)</h4><table id="lb"></table></div>
+  <div class="card"><h4>本队贡献榜</h4><table id="board"></table></div>
+  <div class="card"><h4>动态</h4><div id="feed"></div></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="result"><div id="rbox"></div></div>
+<script>
+const N = 16, S = 30, COLORS = ['#ff6900', '#ffffff', '#1e88e5', '#43a047', '#000000']; // 0 橙 1 白 2-4 错色
+const target = Array.from({length: N}, () => Array(N).fill(null)), part = Array.from({length: N}, () => Array(N).fill(null));
+(function () {
+  const R = 4;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const cx = Math.min(Math.max(x, R), N - 1 - R), cy = Math.min(Math.max(y, R), N - 1 - R);
+    if ((x - cx) ** 2 + (y - cy) ** 2 <= R * R) { target[y][x] = 0; part[y][x] = 'base'; }
+  }
+  const w = (p, x1, x2, y1, y2) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) { target[y][x] = 1; part[y][x] = p; } };
+  w('m', 4, 5, 5, 5); w('m', 7, 8, 5, 5); w('m', 3, 9, 6, 6); w('m', 3, 3, 7, 11); w('m', 6, 6, 7, 11); w('m', 9, 9, 7, 11);
+  w('i', 12, 12, 4, 4); w('i', 12, 12, 6, 11);
+})();
+const cells = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (target[y][x] !== null) cells.push([x, y]);
+const NAMES = ['你','小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Sam','小赵','Kate','老陈','Ben','阿宁','Leo','小周','Mia','阿强','Zoe','老孙','Ray','小林','Eva','阿鹏','Nick','阿宇'];
+const members = NAMES.map((n, i) => ({n, used: 0, grief: n === 'Ray' || n === '阿鹏'}));
+const Q = Math.ceil(cells.length / members.length) + 1;
+const st = Array.from({length: N}, () => Array(N).fill(null)); // {c,who,t,status,rev,wait}
+const stats = {painted: 0, confirmed: 0, reviewed: 0, rejected: 0, tasks: 0, rejectedMine: 0};
+let coins = 5, color = 0, over = false, tasksLeft = 3, start = Date.now(), lit = {};
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const $ = id => document.getElementById(id);
+const feed = [];
+const log = t => { feed.unshift(t); feed.length = Math.min(feed.length, 7); $('feed').innerHTML = feed.map(s => '· ' + s).join('<br>'); };
+const say = t => $('log').textContent = t;
+let toastT; const toast = t => { $('toast').textContent = t; $('toast').style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => $('toast').style.opacity = 0, 2200); };
+const setCoins = n => { coins = n; $('coins').textContent = n; };
+const mode = () => document.querySelector('input[name=m]:checked').value;
+const good = (x, y) => st[y][x] && st[y][x].status === 'locked';
+
+// 调色板
+COLORS.forEach((c, i) => { const s = document.createElement('span'); s.style.background = c; if (!i) s.className = 'on';
+  s.onclick = () => { color = i; [...$('palette').children].forEach(e => e.className = ''); s.className = 'on'; }; $('palette').appendChild(s); });
+
+function draw() {
+  const showMine = $('mine').checked;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const t = target[y][x], s = st[y][x];
+    if (t === null) { ctx.fillStyle = '#e4e4e4'; ctx.fillRect(x*S, y*S, S, S); continue; }
+    ctx.fillStyle = '#f3f3f3'; ctx.fillRect(x*S, y*S, S, S);
+    if (!s) {
+      if (t === 0) { ctx.fillStyle = 'rgba(255,105,0,.28)'; ctx.fillRect(x*S, y*S, S, S); }
+      else { ctx.fillStyle = '#fff'; ctx.fillRect(x*S, y*S, S, S); ctx.fillStyle = 'rgba(255,105,0,.6)'; ctx.beginPath(); ctx.arc(x*S + S/2, y*S + S/2, 3, 0, 7); ctx.fill(); }
+    } else if (s.status === 'pending') {
+      ctx.globalAlpha = .55; ctx.fillStyle = COLORS[s.c]; ctx.fillRect(x*S, y*S, S, S); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#555'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x*S + S/2, y*S + S/2);
+    } else {
+      ctx.fillStyle = COLORS[s.c]; ctx.fillRect(x*S, y*S, S, S);
+      if (s.c === 1) { ctx.strokeStyle = '#ddd'; ctx.strokeRect(x*S + .5, y*S + .5, S - 1, S - 1); }
+    }
+    if (s && s.who === 0 && showMine) { ctx.strokeStyle = '#1e88e5'; ctx.lineWidth = 2; ctx.strokeRect(x*S + 1, y*S + 1, S - 2, S - 2); ctx.lineWidth = 1; }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,.06)';
+  for (let i = 0; i <= N; i++) { ctx.beginPath(); ctx.moveTo(i*S, 0); ctx.lineTo(i*S, N*S); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i*S); ctx.lineTo(N*S, i*S); ctx.stroke(); }
+}
+
+function panels() {
+  // 我的数据
+  let mc = 0, mp = 0; cells.forEach(([x, y]) => { const s = st[y][x]; if (s && s.who === 0) s.status === 'locked' ? mc++ : mp++; });
+  $('mc').textContent = mc; $('mp').textContent = mp; $('quota').textContent = Q - members[0].used;
+  // 点亮区块
+  const P = {base: '底板(橙色)', m: '字母 m', i: '字母 i'}; let h = '';
+  Object.keys(P).forEach(k => {
+    const cs = cells.filter(([x, y]) => part[y][x] === k), lk = cs.filter(([x, y]) => good(x, y)).length;
+    const who = new Set(); cs.forEach(([x, y]) => { if (st[y][x] && st[y][x].status === 'locked') who.add(st[y][x].who); });
+    const done = lk === cs.length;
+    if (done && who.size >= 3 && !lit[k]) { lit[k] = 1; toast('✨ 「' + P[k] + '」被点亮了!'); log('✨ ' + P[k] + ' 点亮,共 ' + who.size + ' 人参与'); }
+    h += `<div style="margin-bottom:5px">${lit[k] ? '⭐ ' : ''}${P[k]} ${lk}/${cs.length},${who.size} 人参与${done && who.size < 3 ? '(需要更多人参与才能点亮)' : ''}<div class="bar"><i style="width:${lk / cs.length * 100}%"></i></div></div>`;
+  });
+  $('parts').innerHTML = h;
+  // 贡献榜
+  const cnt = members.map(() => 0); cells.forEach(([x, y]) => { if (good(x, y)) cnt[st[y][x].who]++; });
+  const rows = members.map((m, i) => ({n: m.n, c: cnt[i], i})).sort((a, b) => b.c - a.c).slice(0, 6);
+  if (!rows.some(r => r.i === 0)) rows.push({n: '你', c: cnt[0], i: 0});
+  $('board').innerHTML = '<tr><th>成员</th><th>已确认格数</th></tr>' + rows.map(r => `<tr class="${r.i === 0 ? 'me' : ''}"><td>${r.n}</td><td>${r.c}</td></tr>`).join('');
+  // 小队对比
+  const done = cells.filter(([x, y]) => good(x, y)).length;
+  const partic = new Set(); cells.forEach(([x, y]) => { if (st[y][x]) partic.add(st[y][x].who); });
+  const me = {n: '研发一队(你们)', p: Math.round(done / cells.length * 100), part: Math.round(partic.size / members.length * 100), me: 1};
+  const all = [me, ...others.map(o => ({n: o.n, p: Math.round(o.p), part: Math.round(o.part)}))].sort((a, b) => b.p - a.p);
+  $('lb').innerHTML = '<tr><th>小队</th><th>完成度</th><th>参与率</th></tr>' + all.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${r.n}</td><td>${r.p}%</td><td>${r.part}%${r.part >= 80 ? ' 🍵' : ''}</td></tr>`).join('');
+  if (!over && done === cells.length) finish(me, all);
+}
+
+// 审核
+function review(x, y, rIdx) {
+  const s = st[y][x]; if (!s || s.status !== 'pending' || s.who === rIdx) return null;
+  if (s.c === target[y][x]) { s.status = 'locked'; s.rev = members[rIdx].n; return 'ok'; }
+  members[s.who].used--; st[y][x] = null; return 'rej';
+}
+
+// 玩家操作
+cv.onclick = e => {
+  if (over) return;
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N);
+  if (target[y][x] === null) return say('这里不在 Logo 范围内。');
+  const s = st[y][x];
+  if (mode() === 'paint') {
+    if (s) return say('这一格已有人涂了。可以去审核带 ? 的格子。');
+    if (members[0].used >= Q) return say('你的 ' + Q + ' 格名额用完了,可以去审核同事的格子赚币,或者休息。');
+    if (coins < 1) return say('没有币了,去做价值观任务或审核同事的格子。');
+    st[y][x] = {c: color, who: 0, t: Date.now(), status: 'pending', wait: 3000 + Math.random() * 5000};
+    members[0].used++; setCoins(coins - 1); stats.painted++;
+    say(color === target[y][x] ? '已涂色,等同事审核确认。' : '颜色和提示不同,可能被驳回(驳回会退回名额和币)。');
+  } else {
+    if (!s || s.status !== 'pending') return say('请点带 ? 的待审核格子。');
+    if (s.who === 0) return say('不能审核自己的格子,等同事来。');
+    const who = members[s.who].n, res = review(x, y, 0);
+    stats.reviewed++; setCoins(coins + 1);
+    if (res === 'ok') { toast('确认了 ' + who + ' 的格子,+1 币'); log('你确认了 ' + who + ' 的格子'); }
+    else { stats.rejected++; toast('纠错成功:颜色不对,已驳回,+1 币'); log('你驳回了 ' + who + ' 的格子(颜色不对),对方可重涂'); }
+  }
+  draw(); panels();
+};
+cv.onmousemove = e => {
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N), s = st[y] && st[y][x];
+  $('tip').textContent = target[y][x] === null ? '(Logo 外)' : s
+    ? `(${x},${y}) 由「${members[s.who].n}」涂于 ${Math.round((Date.now() - s.t) / 1000)} 秒前,` + (s.status === 'locked' ? '已由「' + s.rev + '」确认' : '待审核')
+    : `(${x},${y}) 空格,应涂${target[y][x] === 0 ? '橙色' : '白色'}`;
+};
+$('mine').onchange = draw;
+
+// 价值观任务
+const VALUES = [['和用户交朋友', '写下今天听到的一条用户声音'], ['工程师思维', '用一个数据或事实,推翻一个"我觉得"'], ['主人翁精神', '写一件你主动补位的小事'], ['信任第一', '写一条你主动同步给同事的信息'],
+  ['共创共识', '给同事的一个方案补一条建议'], ['结果导向', '写下今天交付的一个具体成果'], ['坚韧乐观', '写一次踩坑后你是怎么爬起来的'], ['持续成长', '写今天新学到的一件事']];
+let tv = pick(VALUES); const setTask = () => { $('tv').textContent = tv[0]; $('tp').textContent = tv[1]; $('tn').textContent = '今日剩余 ' + tasksLeft + ' 次'; };
+$('ts').onclick = () => {
+  if (over) return; if (!tasksLeft) return say('今天的任务做完了。');
+  const v = $('ti').value.trim(); if (v.length < 4) return say('至少写 4 个字,写具体一点。');
+  tasksLeft--; stats.tasks++; setCoins(coins + 2); $('ti').value = ''; toast('AI 初筛通过,+2 币');
+  log('你完成了「' + tv[0] + '」任务');
+  setTimeout(() => { if (!over) { setCoins(coins + 1); const n = [pick(members.slice(1)).n, pick(members.slice(1)).n]; toast(n.join('、') + ' 给你助攻,+1 币'); log(n.join('、') + ' 给你的任务助攻'); } }, 2500);
+  tv = pick(VALUES); setTask();
+};
+setTask();
+
+// 同队同事(机器人)
+let griefUntil = 0, nextGrief = Date.now() + 15000;
+function botPaint(m) {
+  const free = cells.filter(([x, y]) => !st[y][x]); if (!free.length) return;
+  const [x, y] = pick(free), wrong = (m.grief && Date.now() < griefUntil) || Math.random() < 0.07;
+  st[y][x] = {c: wrong ? 2 + Math.floor(Math.random() * 3) : target[y][x], who: members.indexOf(m), t: Date.now(), status: 'pending'};
+  m.used++;
+}
+setInterval(() => {
+  if (over) return;
+  if (Date.now() > nextGrief) { griefUntil = Date.now() + 5000; nextGrief = Date.now() + 22000; log('⚠ 有同事在乱涂错色,等待大家审核驳回'); }
+  const avail = members.slice(1).filter(m => m.used < Q);
+  if (avail.length && Math.random() < 0.9) botPaint(pick(avail));
+  if (Date.now() < griefUntil) { const g = members.filter(m => m.grief && m.used < Q); if (g.length) botPaint(pick(g)); }
+  // 审核
+  const pend = cells.filter(([x, y]) => st[y][x] && st[y][x].status === 'pending' && Date.now() - st[y][x].t > (st[y][x].who === 0 ? st[y][x].wait : 2200));
+  for (let k = 0; k < 2 && pend.length; k++) {
+    const [x, y] = pend.splice(Math.floor(Math.random() * pend.length), 1)[0], s = st[y][x];
+    let r = 1 + Math.floor(Math.random() * 29); if (r === s.who) r = (r % 29) + 1;
+    const res = review(x, y, r);
+    if (s.who === 0) {
+      if (res === 'ok') { setCoins(coins + 1); stats.confirmed++; toast(members[r].n + ' 确认了你的格子,+1 币'); log(members[r].n + ' 确认了你的格子'); }
+      else { setCoins(coins + 1); stats.rejectedMine++; toast(members[r].n + ' 驳回了你的格子:颜色不对,名额和币已退回'); log(members[r].n + ' 驳回了你的格子'); }
+    } else if (res === 'rej' && members[s.who].grief) log(members[r].n + ' 驳回了 ' + members[s.who].n + ' 的错色格子');
+  }
+  draw(); panels();
+}, 400);
+
+// 其他小队模拟
+const others = [{n: '客服二队', sp: .5 + Math.random() * .4}, {n: '市场三队', sp: .45 + Math.random() * .4}, {n: '供应链四队', sp: .4 + Math.random() * .4}].map(o => ({...o, p: 0, part: 20}));
+setInterval(() => others.forEach(o => { o.p = Math.min(100, o.p + o.sp * (.6 + .8 * Math.random())); o.part = Math.min(98, 25 + o.p * .7 + Math.random() * 3); }), 1000);
+
+function finish(me, all) {
+  over = true;
+  const rank = all.findIndex(r => r.me) + 1, secs = Math.round((Date.now() - start) / 1000);
+  const t = []; if (stats.reviewed >= 5) t.push('🔍 好审核员'); if (stats.rejected >= 2) t.push('🧹 纠错能手'); if (stats.tasks >= 2) t.push('💬 价值观践行者');
+  if (stats.confirmed >= 5) t.push('✅ 靠谱同事'); if (!t.length) t.push('🙂 积极参与者');
+  $('rbox').innerHTML = `<h3 style="margin-top:0">Logo 拼成了!用时 ${Math.floor(secs / 60)} 分 ${secs % 60} 秒</h3>
+    小队完成度排名:第 ${rank}(其他队 ${all.filter(r => !r.me).map(r => r.p + '%').join('、')}),本队参与率 ${me.part}%${me.part >= 80 ? ',达标领下午茶 🍵' : ''}<br>
+    你涂了 ${stats.painted} 格,被确认 ${stats.confirmed},被驳回 ${stats.rejectedMine}<br>你审核了 ${stats.reviewed} 格,其中纠错 ${stats.rejected},完成任务 ${stats.tasks} 次<br>
+    <b>你的称号:${t.join(' ')}</b><br><br><button onclick="location.reload()">再来一局</button>`;
+  $('result').style.display = 'flex';
+}
+draw(); panels();
+</script></body></html>

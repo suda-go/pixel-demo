@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拼 Logo Demo</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:12px;background:#f5f5f5}
+  canvas{border:2px solid #333;background:#fff;cursor:crosshair;max-width:96vw}
+  #palette span{display:inline-block;width:32px;height:32px;margin:3px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:6px 12px;margin:4px}
+  #bar{width:480px;max-width:90vw;height:18px;margin:8px auto;background:#ddd;border-radius:9px;overflow:hidden}
+  #fill{height:100%;width:0;background:#ff6900;transition:width .2s}
+  #log{font-size:13px;color:#555;min-height:20px}
+</style>
+</head>
+<body>
+<h3>全员拼 Logo(模拟)</h3>
+<div>完成度:<b id="pct">0%</b></div>
+<div id="bar"><div id="fill"></div></div>
+<div>我的像素币:<b id="coins">5</b>
+  <button id="fight">打 Boss 赚 3 个币(模拟)</button>
+  <label><input type="checkbox" id="hint" checked> 显示提示</label></div>
+<div id="palette"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<div id="log">浅色格子是目标图案,带小圆点的是"这里应该涂白色"。点格子涂色。</div>
+<script>
+const N = 24, S = 20;
+const COLORS = ['#eeeeee', '#ff6900', '#ffffff', '#1e88e5', '#43a047', '#000000']; // 0=空白
+const ORANGE = 1, WHITE = 2;
+
+// 目标图:null=不属于 logo(自由区),否则为应有颜色
+const target = Array.from({length: N}, () => Array(N).fill(null));
+const R = 5; // 圆角半径
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  const cx = Math.min(Math.max(x, R), N - 1 - R), cy = Math.min(Math.max(y, R), N - 1 - R);
+  if ((x - cx) ** 2 + (y - cy) ** 2 <= R * R) target[y][x] = ORANGE;
+}
+function white(x1, x2, y1, y2) { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) target[y][x] = WHITE; }
+// "m"
+white(5, 8, 8, 8); white(10, 13, 8, 8);   // 两个拱顶
+white(4, 15, 9, 9);                         // 横梁
+white(4, 5, 10, 17); white(9, 10, 10, 17); white(14, 15, 10, 17); // 三条腿
+// "i"
+white(18, 19, 5, 6);                        // 点
+white(18, 19, 9, 17);                       // 竖
+
+const grid = Array.from({length: N}, () => Array(N).fill(0));
+let coins = 5, color = ORANGE;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cells = [];
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (target[y][x]) cells.push([x, y]);
+
+function draw() {
+  const hint = document.getElementById('hint').checked;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const v = grid[y][x], t = target[y][x];
+    if (v) { ctx.fillStyle = COLORS[v]; ctx.fillRect(x*S, y*S, S, S); }
+    else {
+      ctx.fillStyle = '#f3f3f3'; ctx.fillRect(x*S, y*S, S, S);
+      if (hint && t === ORANGE) { ctx.fillStyle = 'rgba(255,105,0,.28)'; ctx.fillRect(x*S, y*S, S, S); }
+      if (hint && t === WHITE) {
+        ctx.fillStyle = '#fff'; ctx.fillRect(x*S, y*S, S, S);
+        ctx.fillStyle = 'rgba(255,105,0,.6)';
+        ctx.beginPath(); ctx.arc(x*S + S/2, y*S + S/2, 3, 0, 7); ctx.fill();
+      }
+    }
+    // 已涂但颜色不对的格子,画红叉提示需要修正
+    if (v && t && v !== t && hint) {
+      ctx.strokeStyle = 'red'; ctx.beginPath();
+      ctx.moveTo(x*S+4, y*S+4); ctx.lineTo(x*S+S-4, y*S+S-4); ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,.06)';
+  for (let i = 0; i <= N; i++) {
+    ctx.beginPath(); ctx.moveTo(i*S, 0); ctx.lineTo(i*S, N*S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i*S); ctx.lineTo(N*S, i*S); ctx.stroke();
+  }
+  const ok = cells.filter(([x, y]) => grid[y][x] === target[y][x]).length;
+  const p = Math.round(ok / cells.length * 100);
+  document.getElementById('pct').textContent = p + '%';
+  document.getElementById('fill').style.width = p + '%';
+  if (p === 100) say('拼成了!全员一起完成了小米 Logo。');
+}
+function say(t) { document.getElementById('log').textContent = t; }
+function setCoins(n) { coins = n; document.getElementById('coins').textContent = n; }
+
+const pal = document.getElementById('palette');
+COLORS.forEach((c, i) => {
+  if (!i) return;
+  const s = document.createElement('span');
+  s.style.background = c; if (i === color) s.className = 'on';
+  s.onclick = () => { color = i; [...pal.children].forEach(e => e.className = ''); s.className = 'on'; };
+  pal.appendChild(s);
+});
+
+cv.onclick = e => {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * N);
+  const y = Math.floor((e.clientY - r.top) / r.height * N);
+  if (coins <= 0) return say('没有像素币了,去打 Boss 赚。');
+  grid[y][x] = color; setCoins(coins - 1); draw();
+  say(target[y][x] && target[y][x] !== color ? '颜色和目标不一样,会拉低完成度。' : '已涂色,剩余 ' + coins + ' 个币。');
+};
+document.getElementById('fight').onclick = () => { setCoins(coins + 3); say('打 Boss 成功,获得 3 个像素币。'); };
+document.getElementById('hint').onchange = draw;
+
+// 模拟同事:大多数涂对,少数"捣乱"涂错,会被你或后来的同事修正
+setInterval(() => {
+  const wrong = cells.filter(([x, y]) => grid[y][x] && grid[y][x] !== target[y][x]);
+  const todo = cells.filter(([x, y]) => grid[y][x] !== target[y][x]);
+  if (!todo.length) return;
+  if (Math.random() < 0.08) { // 乱涂
+    const x = Math.floor(Math.random() * N), y = Math.floor(Math.random() * N);
+    grid[y][x] = 3 + Math.floor(Math.random() * 3);
+  } else {
+    const pool = (wrong.length && Math.random() < 0.3) ? wrong : todo;
+    const [x, y] = pool[Math.floor(Math.random() * pool.length)];
+    grid[y][x] = target[y][x];
+  }
+  draw();
+}, 250);
+
+draw();
+</script>
+</body>
+</html>

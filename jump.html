@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>跳一跳 · 办公室版</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:#f3e6d6;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #seed{font-size:12px;color:#a0683a}
+  #wrap{position:relative;width:min(360px,94vw);margin:6px auto}
+  canvas{width:100%;display:block;border-radius:16px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #c9a77c}
+  #ticker{font-size:12px;color:#8a5a2e;height:18px;margin-top:6px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 24px;width:min(340px,90vw);line-height:1.7;animation:zoom .4s}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.06)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+  #legend{font-size:12px;color:#8a5a2e;max-width:380px;margin:4px auto;line-height:1.6}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🦘 跳一跳 · 办公室版</h3>
+<div id="seed"></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="legend">按住屏幕(或空格)蓄力,松开起跳。跳到台子中心算「完美」,连续完美分数翻倍。<br>
+🧋 奶茶 +5 · ☕ 咖啡机 停留 1.5 秒 +5 · 🏠 准点下班 停留 2 秒 +10 · 🚨 紧急需求 会缩小,快跳!</div>
+<div id="ticker"></div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const VALUES = ['和用户交朋友','工程师思维','主人翁精神','信任第一','共创共识','结果导向','坚韧乐观','持续成长'];
+const NORMAL = [
+  {e:'💻', n:'工位', c:'#90caf9'}, {e:'📊', n:'数据看板', c:'#ce93d8'}, {e:'🎧', n:'用户访谈室', c:'#80cbc4'},
+  {e:'🤝', n:'会议室', c:'#a5d6a7'}, {e:'📚', n:'书架', c:'#ffcc80'}, {e:'🪴', n:'绿植角', c:'#c5e1a5'}, {e:'🖨️', n:'打印机', c:'#b0bec5'}
+];
+const SPECIAL = {
+  tea:   {e:'🧋', n:'奶茶', c:'#ffab91', bonus:5, msg:'🧋 奶茶续命 +5'},
+  coffee:{e:'☕', n:'咖啡机', c:'#bcaaa4', wait:1500, bonus:5, msg:'☕ 咖啡煮好了 +5'},
+  home:  {e:'🏠', n:'准点下班', c:'#fff59d', wait:2000, bonus:10, msg:'🏠 准点下班!+10'},
+  rush:  {e:'🚨', n:'紧急需求', c:'#ef9a9a', shrink:true}
+};
+const d = new Date(), SEED = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+$('seed').textContent = '今日地图 #' + SEED + ' · 全公司今天跳的是同一条路';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2000); };
+
+// ---------- 声音 ----------
+let AC = null, muted = false, chargeOsc = null;
+function ac() { return AC = AC || new (window.AudioContext || window.webkitAudioContext)(); }
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
+}
+function chargeStart() {
+  if (muted) return; const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = 'triangle'; o.frequency.setValueAtTime(200, t); o.frequency.linearRampToValueAtTime(900, t + 1.2);
+  g.gain.setValueAtTime(.05, t); o.connect(g).connect(a.destination); o.start(t); chargeOsc = {o, g};
+}
+function chargeStop() { if (chargeOsc) { try { chargeOsc.o.stop(); } catch (e) {} chargeOsc = null; } }
+const sfx = {
+  land: () => tone(180, .08, 'sine', .15, 90),
+  perfect: c => { tone(660 + c * 80, .1, 'sine', .12); setTimeout(() => tone(990 + c * 80, .14, 'sine', .1), 70); },
+  bonus: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, .12, 'square', .05), i * 80)),
+  fall: () => tone(400, .6, 'sawtooth', .08, 60),
+  alarm: () => { tone(880, .1, 'square', .04); setTimeout(() => tone(660, .1, 'square', .04), 120); }
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 等轴投影 ----------
+const CO = Math.cos(Math.PI / 6), SI = .5;
+let cam = {x: 0, y: 0}, camT = {x: 0, y: 0};
+const raw = (x, y, z) => [(x - z) * CO, (x + z) * SI - y];
+const P = (x, y, z) => { const [a, b] = raw(x, y, z); return [a - cam.x + W / 2, b - cam.y + H * .58]; };
+
+// ---------- 状态 ----------
+let rng, plats, cur, nxt, player, state, pressT, score, best = +(localStorage.getItem('jumpBest') || 0), combo, stats, fx, waitT, revived, lastMilestone;
+function genPlat(prev) {
+  const k = Math.min(score, 60);
+  const dir = rng() < .5 ? [-1, 0] : [0, -1];
+  const dist = 105 + rng() * (60 + k * 1.6);
+  const s = Math.max(20, (44 - k * .35) * (.8 + rng() * .4));
+  let type = 'normal', r = rng();
+  if (r < .07) type = 'tea'; else if (r < .13) type = 'coffee'; else if (r < .18) type = 'home'; else if (score >= 8 && r < .25) type = 'rush';
+  const base = type === 'normal' ? NORMAL[Math.floor(rng() * NORMAL.length)] : SPECIAL[type];
+  return {x: prev.x + dir[0] * dist, z: prev.z + dir[1] * dist, s, s0: s, h: 30 + rng() * 14, cyl: rng() < .35, type, ...base, dir, sq: 1};
+}
+function newGame() {
+  rng = mulberry32(SEED); score = 0; combo = 0; fx = []; revived = false; lastMilestone = 0;
+  stats = {perfect: 0, maxCombo: 0, bonus: 0, jumps: 0};
+  const first = {x: 0, z: 0, s: 46, s0: 46, h: 36, cyl: false, type: 'normal', ...NORMAL[0], sq: 1};
+  plats = [first]; cur = first; nxt = genPlat(first); plats.push(nxt);
+  player = {x: 0, z: 0, y: first.h, rot: 0, squash: 1};
+  state = 'idle'; waitT = 0; focusCam(true);
+}
+function focusCam(snap) {
+  const [a, b] = raw((cur.x + nxt.x) / 2, 0, (cur.z + nxt.z) / 2);
+  camT = {x: a, y: b}; if (snap) cam = {...camT};
+}
+
+// ---------- 输入 ----------
+function down() { if (state !== 'idle') return; state = 'charge'; pressT = performance.now(); waitT = 0; chargeStart(); }
+function up() {
+  if (state !== 'charge') return; chargeStop();
+  const held = Math.min(1400, performance.now() - pressT);
+  jump(held * .36);
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+addEventListener('pointerup', up);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) down(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') up(); });
+
+// ---------- 跳跃 ----------
+let J = null;
+function onPlat(p, x, z) { const dx = x - p.x, dz = z - p.z; return p.cyl ? Math.hypot(dx, dz) <= p.s : Math.abs(dx) <= p.s && Math.abs(dz) <= p.s; }
+function jump(dist) {
+  stats.jumps++;
+  const dx = nxt.x - cur.x, dz = nxt.z - cur.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+  const tx = player.x + ux * dist, tz = player.z + uz * dist;
+  let land = null; if (onPlat(nxt, tx, tz)) land = nxt; else if (onPlat(cur, tx, tz)) land = cur;
+  J = {t: 0, T: 520, x0: player.x, z0: player.z, y0: player.y, x1: tx, z1: tz, y1: land ? land.h : player.y, land};
+  state = 'jump'; cur.sq = 1; player.squash = 1; tone(500, .08, 'triangle', .06, 800);
+}
+function landed() {
+  const p = J.land; J = null;
+  if (!p) { state = 'fall'; sfx.fall(); return; }
+  player.rot = 0;
+  if (p === cur) { state = 'idle'; sfx.land(); return; } // 原地跳
+  const dc = Math.hypot(player.x - p.x, player.z - p.z), perfect = dc < p.s * .3;
+  cur = p;
+  let gain = 1;
+  if (perfect) { combo++; gain = 2 * combo; stats.perfect++; stats.maxCombo = Math.max(stats.maxCombo, combo); sfx.perfect(combo); fx.push({t: 'ring', p, life: .6}); }
+  else { combo = 0; sfx.land(); }
+  score += gain; floatTxt((perfect ? (combo > 1 ? '完美 x' + combo + ' ' : '完美 ') : '') + '+' + gain);
+  const S = SPECIAL[p.type];
+  if (p.type === 'tea') { setTimeout(() => { score += S.bonus; stats.bonus++; floatTxt(S.msg); sfx.bonus(); }, 300); }
+  if (p.type === 'rush') { toast('🚨 紧急需求!台子在缩小,快跳!'); sfx.alarm(); p.shrinking = true; }
+  waitT = 0;
+  // 每 10 分解锁一个价值观
+  const ms = Math.floor(score / 10);
+  if (ms > lastMilestone) { lastMilestone = ms; toast('🎖 ' + score + ' 分!解锁价值观「' + VALUES[(ms - 1) % VALUES.length] + '」'); }
+  nxt = genPlat(cur); plats.push(nxt); if (plats.length > 8) plats.shift();
+  focusCam(); state = 'idle';
+}
+
+// ---------- 特效 ----------
+function floatTxt(s) { const [a, b] = P(player.x, player.y + 60, player.z); fx.push({t: 'txt', s, x: a, y: b, life: 1}); }
+
+// ---------- 绘制 ----------
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255; r = Math.round(r * k); g = Math.round(g * k); b = Math.round(b * k); return `rgb(${r},${g},${b})`; }
+function poly(pts, fill) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+function drawPlat(p) {
+  const s = p.s, h = p.h * p.sq, {x, z} = p;
+  if (s <= 1) return;
+  if (p.cyl) {
+    const [cx, top] = P(x, h, z), [, bot] = P(x, 0, z), rx = s * Math.SQRT2 * CO, ry = s * Math.SQRT2 * SI;
+    ctx.fillStyle = shade(p.c, .72); ctx.beginPath(); ctx.ellipse(cx, bot, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, top); ctx.ellipse(cx, top, rx, ry, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(cx, top, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    poly([P(x + s, h, z - s), P(x + s, h, z + s), P(x + s, 0, z + s), P(x + s, 0, z - s)], shade(p.c, .62));
+    poly([P(x - s, h, z + s), P(x + s, h, z + s), P(x + s, 0, z + s), P(x - s, 0, z + s)], shade(p.c, .8));
+    poly([P(x - s, h, z - s), P(x + s, h, z - s), P(x + s, h, z + s), P(x - s, h, z + s)], p.c);
+  }
+  const [ex, ey] = P(x, h, z);
+  ctx.font = Math.max(12, s * .7) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.e, ex, ey);
+  if (p === nxt || p === cur) { ctx.font = '11px sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.45)'; const [, by] = P(x + s, 0, z + s); ctx.fillText(p.n, ex, by + 12); }
+}
+function drawPlayer() {
+  const {x, y, z} = player;
+  // 影子
+  const base = J ? Math.min(J.y0, J.y1) : (state === 'fall' ? -999 : y);
+  if (base > -100) { const [sx, sy] = P(x, base, z); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(sx, sy, 11, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+  const [px, py] = P(x, y, z);
+  ctx.save(); ctx.translate(px, py); ctx.rotate(player.rot); ctx.scale(1 + (1 - player.squash) * .5, player.squash);
+  const g = ctx.createLinearGradient(-10, 0, 10, 0); g.addColorStop(0, '#ff8a1f'); g.addColorStop(1, '#d84f00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(5, -26); ctx.lineTo(-5, -26); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -34, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('mi', 0, -12);
+  ctx.restore();
+  // 停留进度
+  const S = SPECIAL[cur.type];
+  if (state === 'idle' && S && S.wait && !cur.done && waitT > 0) {
+    ctx.strokeStyle = '#ff6900'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 58, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, waitT / S.wait)); ctx.stroke();
+  }
+}
+function draw() {
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#fdf3e7'); bg.addColorStop(1, '#ead2b6'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  [...plats].sort((a, b) => (a.x + a.z) - (b.x + b.z)).forEach(drawPlat);
+  fx.forEach(f => { if (f.t === 'ring') { const [x, y] = P(f.p.x, f.p.h, f.p.z), k = 1 - f.life / .6; ctx.strokeStyle = `rgba(255,255,255,${f.life})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 10 + k * 40, 6 + k * 23, 0, 0, Math.PI * 2); ctx.stroke(); } });
+  drawPlayer();
+  fx.forEach(f => { if (f.t === 'txt') { ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#ff6900'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText(f.s, f.x, f.y); ctx.fillText(f.s, f.x, f.y); ctx.globalAlpha = 1; } });
+  // HUD
+  ctx.fillStyle = '#333'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(score, 18, 16);
+  ctx.font = '13px sans-serif'; ctx.fillStyle = '#8a5a2e'; ctx.fillText('最高 ' + Math.max(best, score) + (combo > 1 ? '   连续完美 x' + combo : ''), 20, 62);
+  if (state === 'charge') { const k = Math.min(1, (performance.now() - pressT) / 1400); ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.fillRect(W - 30, 20, 10, 120); ctx.fillStyle = '#ff6900'; ctx.fillRect(W - 30, 140 - 120 * k, 10, 120 * k); }
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(50, now - last); last = now;
+  cam.x += (camT.x - cam.x) * .08; cam.y += (camT.y - cam.y) * .08;
+  if (state === 'charge') { const k = Math.min(1, (now - pressT) / 1400); cur.sq = 1 - .35 * k; player.squash = 1 - .35 * k; player.y = cur.h * cur.sq; }
+  if (state === 'jump' && J) {
+    J.t += dt; const k = Math.min(1, J.t / J.T);
+    player.x = J.x0 + (J.x1 - J.x0) * k; player.z = J.z0 + (J.z1 - J.z0) * k;
+    player.y = J.y0 + (J.y1 - J.y0) * k + Math.sin(Math.PI * k) * 130;
+    const dir = (J.x1 - J.x0) < -1 ? -1 : 1; player.rot = dir * Math.PI * 2 * k;
+    if (cur.sq < 1) cur.sq = Math.min(1, cur.sq + dt / 120);
+    if (k >= 1) landed();
+  }
+  if (state === 'fall') { player.y -= dt * .6; player.rot += dt * .006; if (player.y < -260) { state = 'dead'; gameOver(); } }
+  // 等待奖励
+  if (state === 'idle') {
+    const S = SPECIAL[cur.type];
+    if (S && S.wait && !cur.done) { waitT += dt; if (waitT >= S.wait) { cur.done = true; score += S.bonus; stats.bonus++; floatTxt(S.msg); sfx.bonus(); } }
+  }
+  // 紧急需求台子缩小
+  if (cur.shrinking && (state === 'idle' || state === 'charge')) {
+    cur.s = Math.max(0, cur.s - cur.s0 * dt / 3000);
+    if (!onPlat(cur, player.x, player.z)) { chargeStop(); state = 'fall'; sfx.fall(); toast('🚨 被紧急需求淹没了……'); }
+  }
+  fx = fx.filter(f => (f.life -= dt / 1000) > 0);
+  if (fx.some(f => f.t === 'txt')) fx.forEach(f => { if (f.t === 'txt') f.y -= dt * .05; });
+  draw(); requestAnimationFrame(loop);
+}
+
+// ---------- 结束 ----------
+function titles() {
+  const t = [];
+  if (score >= 100) t.push('🦘 跳跃之神'); else if (score >= 50) t.push('🏃 职场跑酷王'); else if (score >= 20) t.push('🚶 稳步前进');
+  if (stats.maxCombo >= 5) t.push('🎯 精准狙击手'); else if (stats.perfect >= 10) t.push('🎯 中心强迫症');
+  if (stats.bonus >= 3) t.push('🧋 摸鱼专家');
+  if (!t.length) t.push('☕ 摸鱼练习生');
+  return t;
+}
+function gameOver() {
+  if (score > best) { best = score; localStorage.setItem('jumpBest', best); }
+  const t = titles(), beat = Math.min(99, Math.round(score * 1.2 + stats.perfect));
+  $('obox').innerHTML = `<h3 style="margin-top:0">掉下去了!</h3>
+    得分 <b style="font-size:26px;color:#ff6900">${score}</b>${score >= best && score > 0 ? ' 🎉 新纪录' : ''}<br>
+    跳了 ${stats.jumps} 次,完美 ${stats.perfect} 次,最高连续完美 x${stats.maxCombo}<br>
+    拿到奖励台子 ${stats.bonus} 次<br>打败了 ${beat}% 的同事(演示数据),为研发一队贡献 ${score} 分<br>
+    <b>称号:${t.join(' ')}</b><br>
+    ${revived ? '' : '<button id="rv">🙋 找同事拉一把(每局 1 次)</button>'}
+    <button id="ps" class="g">🖼 战报海报</button><button id="ag" class="g">再来一局</button>`;
+  $('ov').style.display = 'flex';
+  if (!revived) $('rv').onclick = () => {
+    revived = true; $('ov').style.display = 'none';
+    if (cur.shrinking) { cur.shrinking = false; cur.s = cur.s0; }
+    player.x = cur.x; player.z = cur.z; player.y = cur.h; player.rot = 0; player.squash = 1; state = 'idle'; combo = 0;
+    toast('🙋 ' + MATES[Math.floor(Math.random() * MATES.length)] + ' 把你拉了回来!');
+  };
+  $('ag').onclick = () => { $('ov').style.display = 'none'; newGame(); };
+  $('ps').onclick = () => poster(t, beat);
+}
+function poster(t, beat) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 760; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 760); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 760);
+  g.fillStyle = '#fff'; g.fillRect(40, 160, 460, 520);
+  g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText('跳一跳 · 办公室版', 270, 90);
+  g.font = '22px sans-serif'; g.fillText('今日地图 #' + SEED, 270, 130);
+  g.font = '90px serif'; g.fillText('🦘', 270, 290);
+  g.fillStyle = '#ff6900'; g.font = 'bold 96px sans-serif'; g.fillText(score, 270, 420);
+  g.fillStyle = '#555'; g.font = '24px sans-serif'; g.fillText('打败了 ' + beat + '% 的同事', 270, 475);
+  g.fillText('完美 ' + stats.perfect + ' 次 · 最高连续 x' + stats.maxCombo, 270, 515);
+  g.font = 'bold 26px sans-serif'; g.fillStyle = '#333'; g.fillText(t.join('  '), 270, 580);
+  g.font = '20px sans-serif'; g.fillStyle = '#999'; g.fillText('为研发一队贡献 ' + score + ' 分 · 来挑战我', 270, 640);
+  const a = document.createElement('a'); a.download = '跳一跳战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+
+setInterval(() => {
+  const m = MATES[Math.floor(Math.random() * MATES.length)];
+  const acts = ['刚跳到了 62 分', '连续完美 x6', '在 🏠 准点下班 上停了 2 秒', '被 🚨 紧急需求淹没了', '一口气喝了 3 杯 🧋', '解锁了「坚韧乐观」'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 3000);
+
+newGame(); requestAnimationFrame(loop);
+</script></body></html>

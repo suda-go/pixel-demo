@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>2048 · 成长之路</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;text-align:center;margin:0;padding:8px;background:linear-gradient(#fff6ea,#ffe2c4);min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+  h3{margin:4px 0}
+  #seed{font-size:12px;color:#a0683a}
+  #hud{display:flex;justify-content:center;gap:10px;margin:6px 0}
+  .box{background:#b07a45;color:#fff;border-radius:8px;padding:4px 12px;font-size:12px;min-width:70px}
+  .box b{display:block;font-size:18px}
+  #board{position:relative;width:min(360px,92vw);aspect-ratio:1;margin:6px auto;background:#b88b5c;border-radius:12px;touch-action:none}
+  .cell{position:absolute;background:rgba(255,255,255,.25);border-radius:8px}
+  .tile{position:absolute;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:left .1s ease-in-out,top .1s ease-in-out;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+  .tile .e{line-height:1}
+  .tile .n{font-size:11px;color:rgba(0,0,0,.55);margin-top:2px}
+  .tile .v{position:absolute;top:3px;right:6px;font-size:10px;color:rgba(0,0,0,.4)}
+  .tile.new{animation:appear .18s}
+  .tile.pop{animation:pop .2s}
+  .tile.logo{background:#ff6900!important;color:#fff}
+  .tile.logo .e{font-weight:bold;font-family:sans-serif}
+  .tile.logo .n,.tile.logo .v{color:rgba(255,255,255,.8)}
+  .tile.blk{background:repeating-linear-gradient(45deg,#ffcdd2,#ffcdd2 8px,#ef9a9a 8px,#ef9a9a 16px)!important}
+  .tile.goose{background:#fff!important;box-shadow:0 0 0 3px #ffb300,0 3px 0 rgba(0,0,0,.15)}
+  .tile.aim{outline:3px dashed #333;cursor:pointer}
+  @keyframes appear{from{transform:scale(0)}}
+  @keyframes pop{50%{transform:scale(1.18)}}
+  #props button{font-size:13px;padding:6px 10px;margin:2px;border-radius:16px;border:1px solid #d6a77a;background:#fff;cursor:pointer}
+  #props button:disabled{opacity:.35}
+  #props button.act{background:#ff6900;color:#fff}
+  #chain{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;width:min(380px,96vw);margin:8px auto}
+  #chain span{width:28px;height:28px;line-height:28px;border-radius:6px;font-size:15px;background:#e8d5bd;filter:grayscale(1) opacity(.35);transition:all .3s}
+  #chain span.on{filter:none;background:#fff;box-shadow:0 0 0 2px #ff6900}
+  #ticker{font-size:12px;color:#8a5a2e;height:18px;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(34,34,34,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw}
+  .float{position:fixed;z-index:60;font-weight:bold;color:#ff6900;font-size:20px;pointer-events:none;animation:up .9s forwards;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+  @keyframes up{to{transform:translateY(-50px);opacity:0}}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:18px 24px;width:min(340px,90vw);line-height:1.7;animation:zoom .4s}
+  #ov .big{font-size:60px}
+  #ov button{padding:8px 16px;margin:4px;border-radius:18px;border:0;background:#ff6900;color:#fff;font-size:14px;cursor:pointer}
+  #ov button.g{background:#eee;color:#333}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.06)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🧩 2048 · 成长之路</h3>
+<div id="seed"></div>
+<div id="hud">
+  <div class="box">得分<b id="sc">0</b></div><div class="box">最高<b id="best">0</b></div><div class="box">步数<b id="mv">0</b></div>
+</div>
+<div id="board"></div>
+<div id="props">
+  <button id="p_undo">↩ 悔一步 <b></b></button>
+  <button id="p_hammer">🔨 敲掉一块 <b></b></button>
+  <button id="p_new" class="g">🔄 重开</button>
+</div>
+<div id="chain"></div>
+<div id="ticker"></div>
+<div style="font-size:12px;color:#a0683a;max-width:380px;margin:0 auto">方向键 / WASD / 手机滑动。相同的两块合成下一级,目标是合出小米 Logo(2048)。<br>🪿 万能鹅:能和任意一块合成,让它升一级。🚨 紧急需求:不能合成,5 步后自己消失。</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+// ---------- 成长链:每一级对应一句价值观 ----------
+const L = [
+  {e:'💳', n:'工牌', c:'#fff3e0', q:'入职第一天,一切从这里开始'},
+  {e:'☕', n:'咖啡', c:'#ffe0b2', q:'坚韧乐观:再来一杯,继续冲'},
+  {e:'⌨️', n:'键盘', c:'#ffcc80', q:'工程师思维:用数据说话'},
+  {e:'🎧', n:'耳机', c:'#b3e5fc', q:'和用户交朋友:先听用户怎么说'},
+  {e:'📋', n:'方案', c:'#fff59d', q:'共创共识:一个人快,一群人远'},
+  {e:'🤝', n:'团队', c:'#c8e6c9', q:'信任第一:先信任,再协作'},
+  {e:'🚀', n:'发布', c:'#ffab91', q:'结果导向:看交付,不看过程'},
+  {e:'🏆', n:'奖杯', c:'#ffe082', q:'主人翁精神:这事我负责到底'},
+  {e:'🌳', n:'大树', c:'#a5d6a7', q:'持续成长:每天长高一点'},
+  {e:'🏢', n:'大楼', c:'#b0bec5', q:'一群人,一起盖起来的'},
+  {e:'mi', n:'小米 Logo', c:'#ff6900', q:'合成 2048!全员一起做到的', logo:true},
+  {e:'🌏', n:'生态', c:'#81d4fa', q:'超越 2048,和用户一起走向世界'}
+];
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const $ = id => document.getElementById(id);
+const d = new Date(), SEED = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+$('seed').textContent = '今日种子 #' + SEED + ' · 全公司今天出块顺序相同';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .12, f2) {
+  if (muted) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  move: () => tone(240, .05, 'triangle', .05),
+  merge: lv => tone(330 * Math.pow(1.1, lv), .12, 'sine', .12),
+  unlock: () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .1), i * 90)),
+  honk: () => { tone(420, .2, 'sawtooth', .08, 260); setTimeout(() => tone(420, .22, 'sawtooth', .08, 240), 220); },
+  alarm: () => { tone(880, .12, 'square', .05); setTimeout(() => tone(660, .12, 'square', .05), 130); },
+  over: () => tone(220, .6, 'sawtooth', .1, 80)
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 状态 ----------
+// tile: {id, r, c, k:'n'|'g'|'b', lv, ttl}
+let tiles = [], rng, score, best = +(localStorage.getItem('b2048') || 0), moves, maxLv, busy = false, over = false, props, mode = null, hist = [], uid = 0, stats, streak, wonLogo;
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+const board = $('board');
+const geo = () => { const W = board.clientWidth, g = W * .028, s = (W - g * 5) / 4; return {g, s}; };
+const at = (r, c) => tiles.find(t => t.r === r && t.c === c);
+
+function newGame() {
+  board.querySelectorAll('.tile').forEach(e => e.remove());
+  tiles = []; rng = mulberry32(SEED); score = 0; moves = 0; maxLv = 0; over = false; mode = null; hist = []; streak = 0; wonLogo = false;
+  props = {undo: 2, hammer: 1}; stats = {merges: 0, bestMulti: 0, geese: 0, blockers: 0};
+  spawn(); spawn(); renderAll();
+}
+function drawCells() {
+  board.querySelectorAll('.cell').forEach(e => e.remove());
+  const {g, s} = geo();
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const e = document.createElement('div'); e.className = 'cell'; Object.assign(e.style, {left: g + c * (s + g) + 'px', top: g + r * (s + g) + 'px', width: s + 'px', height: s + 'px'}); board.appendChild(e); }
+}
+
+// ---------- 渲染 ----------
+function tileEl(t) {
+  if (!t.el) { t.el = document.createElement('div'); board.appendChild(t.el); t.el.onclick = () => clickTile(t); }
+  const {g, s} = geo(), e = t.el;
+  Object.assign(e.style, {left: g + t.c * (s + g) + 'px', top: g + t.r * (s + g) + 'px', width: s + 'px', height: s + 'px'});
+  let cls = 'tile', em, nm, v = '';
+  if (t.k === 'b') { cls += ' blk'; em = '🚨'; nm = '紧急需求 ' + t.ttl; }
+  else if (t.k === 'g') { cls += ' goose'; em = '🪿'; nm = '万能鹅'; }
+  else { const x = L[t.lv]; em = x.e; nm = x.n; v = 2 ** (t.lv + 1); if (x.logo) cls += ' logo'; e.style.background = x.c; }
+  if (mode === 'hammer') cls += ' aim';
+  e.className = cls + (t.anim ? ' ' + t.anim : '');
+  e.innerHTML = `<span class="v">${v}</span><span class="e" style="font-size:${s * .42}px">${em}</span><span class="n">${nm}</span>`;
+  t.anim = null;
+}
+function renderAll() {
+  tiles.forEach(tileEl);
+  $('sc').textContent = score; $('best').textContent = Math.max(best, score); $('mv').textContent = moves;
+  $('chain').innerHTML = L.map((x, i) => `<span class="${i <= maxLv ? 'on' : ''}" title="${x.n} ${2 ** (i + 1)}" style="${x.logo && i <= maxLv ? 'background:#ff6900;color:#fff;font-weight:bold;font-size:12px' : ''}">${x.e}</span>`).join('');
+  $('p_undo').querySelector('b').textContent = props.undo; $('p_undo').disabled = !props.undo || !hist.length;
+  $('p_hammer').querySelector('b').textContent = props.hammer; $('p_hammer').disabled = !props.hammer; $('p_hammer').classList.toggle('act', mode === 'hammer');
+}
+function floatAt(t, s) {
+  const r = t.el.getBoundingClientRect(), e = document.createElement('div');
+  e.className = 'float'; e.textContent = s; e.style.left = r.left + 'px'; e.style.top = r.top + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 900);
+}
+
+// ---------- 出块 ----------
+function spawn() {
+  const empty = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!at(r, c)) empty.push([r, c]);
+  if (!empty.length) return;
+  const [r, c] = empty[Math.floor(rng() * empty.length)], x = rng();
+  let t;
+  if (moves > 15 && x < .035) { t = {k: 'g'}; toast('🪿 万能鹅来了!它能和任意一块合成'); sfx.honk(); }
+  else if (maxLv >= 5 && x > .94 && !tiles.some(t => t.k === 'b')) { t = {k: 'b', ttl: 5}; stats.blockers++; toast('🚨 紧急需求插进来了,5 步后消失'); sfx.alarm(); }
+  else t = {k: 'n', lv: x < .9 ? 0 : 1};
+  Object.assign(t, {id: ++uid, r, c, anim: 'new'}); tiles.push(t);
+}
+
+// ---------- 移动 ----------
+function canMerge(a, b) {
+  if (!a || !b || a.k === 'b' || b.k === 'b') return false;
+  if (a.k === 'g' && b.k === 'g') return false;
+  if (a.k === 'g' || b.k === 'g') return true;
+  return a.lv === b.lv;
+}
+function snapshot() { return {tiles: tiles.map(t => ({k: t.k, lv: t.lv, ttl: t.ttl, r: t.r, c: t.c})), score, moves, maxLv}; }
+function move(dir) {
+  if (busy || over || mode) return;
+  const dr = [-1, 0, 1, 0][dir], dc = [0, 1, 0, -1][dir]; // 0 上 1 右 2 下 3 左
+  const snap = snapshot(), merges = [];
+  let moved = false;
+  for (let line = 0; line < 4; line++) {
+    const cells = [];
+    for (let i = 0; i < 4; i++) {
+      const k = dr === 1 || dc === 1 ? 3 - i : i; // 从移动方向的一端开始
+      cells.push(dr ? [k, line] : [line, k]);
+    }
+    const row = cells.map(([r, c]) => at(r, c)).filter(Boolean);
+    let pos = 0, prev = null;
+    for (const t of row) {
+      if (prev && !prev.used && canMerge(prev, t)) {
+        const [r, c] = cells[pos - 1]; t.r = r; t.c = c; prev.used = true; merges.push([prev, t]); moved = true;
+      } else {
+        const [r, c] = cells[pos]; if (t.r !== r || t.c !== c) moved = true; t.r = r; t.c = c; pos++; prev = t;
+      }
+    }
+  }
+  tiles.forEach(t => delete t.used);
+  if (!moved) { tone(150, .05, 'square', .03); return; }
+  hist.push(snap); if (hist.length > 5) hist.shift();
+  busy = true; moves++; sfx.move();
+  tiles.forEach(tileEl);
+  setTimeout(() => {
+    let gain = 0, unlocked = null;
+    merges.forEach(([a, b]) => {
+      const lv = a.k === 'g' ? b.lv : b.k === 'g' ? a.lv : a.lv;
+      const nl = Math.min(lv + 1, L.length - 1), isGoose = a.k === 'g' || b.k === 'g';
+      if (isGoose) { stats.geese++; sfx.honk(); }
+      a.el.remove(); b.el.remove(); tiles = tiles.filter(x => x !== a && x !== b);
+      const t = {id: ++uid, k: 'n', lv: nl, r: a.r, c: a.c, anim: 'pop'}; tiles.push(t); tileEl(t);
+      const v = 2 ** (nl + 1); gain += v; stats.merges++;
+      if (isGoose) floatAt(t, '🪿 鹅助攻 +' + v);
+      if (nl > maxLv) { maxLv = nl; unlocked = nl; }
+      sfx.merge(nl);
+    });
+    // 一次移动合成多组:额外奖励
+    if (merges.length >= 2) {
+      const bonus = Math.round(gain * .5 * (merges.length - 1)); gain += bonus; stats.bestMulti = Math.max(stats.bestMulti, merges.length);
+      const t = tiles.find(x => x.anim === null) || tiles[0]; toast('一次合 ' + merges.length + ' 组!额外 +' + bonus);
+    }
+    streak = merges.length ? streak + 1 : 0;
+    if (streak === 6) toast('🔥 手感火热!连续 6 步都有合成');
+    score += gain;
+    // 紧急需求倒计时
+    tiles.filter(t => t.k === 'b').forEach(t => { t.ttl--; if (t.ttl <= 0) { t.el.remove(); tiles = tiles.filter(x => x !== t); toast('✅ 紧急需求处理完了'); } });
+    spawn(); renderAll(); busy = false;
+    if (unlocked !== null && unlocked >= 4) celebrate(unlocked);
+    else if (unlocked !== null) toast('解锁「' + L[unlocked].n + '」' + L[unlocked].q);
+    if (!canMove()) gameOver();
+  }, 110);
+}
+function canMove() {
+  if (tiles.length < 16) return true;
+  return tiles.some(t => canMerge(t, at(t.r + 1, t.c)) || canMerge(t, at(t.r, t.c + 1)));
+}
+
+// ---------- 解锁庆祝 ----------
+function celebrate(lv) {
+  const x = L[lv]; sfx.unlock();
+  let gift = '';
+  if (lv === 6 || lv === 9) { props.hammer++; gift = '<br>🎁 奖励 1 个 🔨'; }
+  if (lv === 7 || lv === 8) { props.undo++; gift = '<br>🎁 奖励 1 次 ↩'; }
+  renderAll();
+  const logo = x.logo && !wonLogo; if (x.logo) wonLogo = true;
+  open(`<div style="color:#a0683a;font-size:13px">首次合成 · ${2 ** (lv + 1)}</div>
+    <div class="big" style="${x.logo ? 'color:#fff;background:#ff6900;border-radius:20px;font-weight:bold;display:inline-block;padding:0 18px' : ''}">${x.e}</div>
+    <h3 style="margin:4px 0">${x.n}</h3><div>${x.q}</div>${gift}
+    ${logo ? '<br>🎉 你合出了小米 Logo!可以继续挑战 🌏 生态' : ''}
+    <br><button id="ok">继续</button>`);
+  $('ok').onclick = close;
+}
+
+// ---------- 道具 ----------
+$('p_undo').onclick = () => {
+  if (busy || !props.undo || !hist.length) return;
+  const s = hist.pop(); props.undo--;
+  board.querySelectorAll('.tile').forEach(e => e.remove());
+  tiles = s.tiles.map(t => ({...t, id: ++uid})); score = s.score; moves = s.moves; maxLv = s.maxLv; over = false;
+  renderAll(); toast('↩ 悔了一步');
+};
+$('p_hammer').onclick = () => { if (!props.hammer || busy) return; mode = mode === 'hammer' ? null : 'hammer'; renderAll(); if (mode) toast('🔨 点一块想敲掉的'); };
+function clickTile(t) {
+  if (mode !== 'hammer') return;
+  t.el.remove(); tiles = tiles.filter(x => x !== t); props.hammer--; mode = null;
+  tone(150, .2, 'square', .1, 60); toast('🔨 敲掉了一块'); renderAll();
+}
+$('p_new').onclick = () => { if (confirm('确定重开一局?')) newGame(); };
+
+// ---------- 输入 ----------
+addEventListener('keydown', e => {
+  const m = {ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, W: 0, D: 1, S: 2, A: 3}[e.key];
+  if (m !== undefined) { e.preventDefault(); move(m); }
+  if (e.key === 'Escape' && mode) { mode = null; renderAll(); }
+});
+let sx = 0, sy = 0;
+board.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+board.addEventListener('pointerup', e => {
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+});
+addEventListener('resize', () => { drawCells(); renderAll(); });
+
+// ---------- 结束 ----------
+function titles() {
+  const t = [];
+  if (maxLv >= 11) t.push('🌏 生态缔造者'); else if (maxLv >= 10) t.push('🏆 2048 达成'); else if (maxLv >= 8) t.push('🌳 成长型选手');
+  if (stats.bestMulti >= 3) t.push('⚡ 一步三连');
+  if (stats.geese >= 2) t.push('🪿 鹅的好朋友');
+  if (props.undo >= 2 && maxLv >= 7) t.push('🧠 落子无悔');
+  if (!t.length) t.push('☕ 摸鱼练习生');
+  return t;
+}
+function gameOver() {
+  over = true; sfx.over();
+  if (score > best) { best = score; localStorage.setItem('b2048', best); }
+  const t = titles(), beat = Math.min(99, Math.round(score / 120 + maxLv * 5)), top = L[maxLv];
+  open(`<h3 style="margin-top:0">没有可以走的了</h3>
+    得分 <b style="font-size:24px;color:#ff6900">${score}</b>${score >= best ? ' 🎉 新纪录' : ''}<br>
+    最高合成 <b>${top.logo ? '小米 Logo' : top.e + ' ' + top.n}(${2 ** (maxLv + 1)})</b>,共 ${moves} 步<br>
+    合成 ${stats.merges} 次,一步最多合 ${stats.bestMulti} 组,鹅助攻 ${stats.geese} 次<br>
+    打败了 ${beat}% 的同事(演示数据),为研发一队贡献 ${score} 分<br>
+    <b>称号:${t.join(' ')}</b><br>
+    ${props.undo ? '<button id="un" class="g">↩ 悔一步继续</button>' : ''}
+    <button id="ps">🖼 生成战报海报</button><button id="ag" class="g">再来一局</button>`);
+  if (props.undo) $('un').onclick = () => { close(); $('p_undo').onclick(); };
+  $('ag').onclick = () => { close(); newGame(); };
+  $('ps').onclick = () => poster(t, beat);
+}
+function poster(t, beat) {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 760; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 760); gr.addColorStop(0, '#ff8a1f'); gr.addColorStop(1, '#ff5a00'); g.fillStyle = gr; g.fillRect(0, 0, 540, 760);
+  g.fillStyle = '#fff'; g.fillRect(40, 160, 460, 520);
+  g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText('2048 · 成长之路 战报', 270, 90);
+  g.font = '22px sans-serif'; g.fillText('今日种子 #' + SEED, 270, 130);
+  const top = L[maxLv];
+  if (top.logo) { g.fillStyle = '#ff6900'; g.fillRect(210, 200, 120, 120); g.fillStyle = '#fff'; g.font = 'bold 64px sans-serif'; g.fillText('mi', 270, 282); }
+  else { g.font = '100px serif'; g.fillText(top.e, 270, 300); }
+  g.fillStyle = '#333'; g.font = 'bold 28px sans-serif'; g.fillText('最高:' + top.n + '(' + 2 ** (maxLv + 1) + ')', 270, 370);
+  g.fillStyle = '#ff6900'; g.font = 'bold 72px sans-serif'; g.fillText(score, 270, 460);
+  g.fillStyle = '#555'; g.font = '24px sans-serif'; g.fillText('打败了 ' + beat + '% 的同事', 270, 505);
+  g.fillText(moves + ' 步 · 一步最多合 ' + stats.bestMulti + ' 组', 270, 545);
+  g.font = 'bold 26px sans-serif'; g.fillStyle = '#333'; g.fillText(t.join('  '), 270, 600);
+  g.font = '20px sans-serif'; g.fillStyle = '#999'; g.fillText('为研发一队贡献 ' + score + ' 分 · 来挑战我', 270, 650);
+  const a = document.createElement('a'); a.download = '2048战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+function open(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function close() { $('ov').style.display = 'none'; }
+
+setInterval(() => {
+  const m = MATES[Math.floor(Math.random() * MATES.length)];
+  const acts = ['刚合出了 🚀 发布', '合出了 🏆 奖杯', '差一步就到小米 Logo', '一步合了 3 组', '被 🚨 紧急需求堵死了', '靠 🪿 万能鹅翻盘'];
+  $('ticker').textContent = '📣 ' + m + ' ' + acts[Math.floor(Math.random() * acts.length)];
+}, 3000);
+
+drawCells(); newGame();
+</script></body></html>

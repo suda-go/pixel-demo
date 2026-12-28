@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案四:隐藏图案逐步揭晓</title>
+<style>
+  body{font-family:sans-serif;text-align:center;margin:12px;background:#f5f5f5}
+  canvas{border:2px solid #333;cursor:crosshair;max-width:96vw}
+  #palette span{display:inline-block;width:32px;height:32px;margin:3px;border:3px solid #ddd;cursor:pointer;vertical-align:middle}
+  #palette span.on{border-color:#000}
+  button{padding:6px 12px;margin:4px}
+  #log{font-size:13px;color:#555;min-height:20px}
+</style></head><body>
+<h3>方案四:隐藏图案,逐步揭晓</h3>
+<div>已解锁区块:<b id="rv">0</b> / 16 &nbsp; 完成度:<b id="pct">0%</b></div>
+<div>我的像素币:<b id="coins">5</b>
+  <button id="fight">全员击败一个 Boss,解锁一块(模拟)</button></div>
+<div id="palette"></div>
+<canvas id="c" width="480" height="480"></canvas>
+<div id="log">画面被迷雾盖住。每击败一个 Boss 解锁一块,只有解锁的区块能涂色,也能看到提示。</div>
+<script src="common.js"></script>
+<script>
+const B = 6; // 区块 6x6 格,共 4x4=16 块
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const order = [...Array(16).keys()].sort(() => Math.random() - 0.5); // 随机揭晓顺序
+const open = new Set();
+const blk = (x, y) => Math.floor(y / B) * 4 + Math.floor(x / B);
+
+function draw() {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (open.has(blk(x, y))) drawCell(ctx, x, y, true);
+    else { ctx.fillStyle = '#b0b0b0'; ctx.fillRect(x*S, y*S, S, S); }
+  }
+  drawGridLines(ctx);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let b = 0; b < 16; b++) if (!open.has(b))
+    ctx.fillText('?', (b % 4 * B + B/2) * S, (Math.floor(b / 4) * B + B/2) * S);
+  const ok = cells.filter(([x, y]) => grid[y][x] === target[y][x]).length;
+  const p = Math.round(ok / cells.length * 100);
+  document.getElementById('pct').textContent = p + '%';
+  document.getElementById('rv').textContent = open.size;
+  if (p === 100) say('Logo 完整揭晓并拼成!');
+}
+makePalette(document.getElementById('palette'), COLORS, i => color = i);
+cv.onclick = e => {
+  const [x, y] = cellAt(cv, e);
+  if (!open.has(blk(x, y))) return say('这一块还没解锁,先去打 Boss。');
+  if (coins <= 0) return say('没有像素币了,去打 Boss 赚。');
+  grid[y][x] = color; setCoins(coins - 1); draw(); say('已涂色。');
+};
+document.getElementById('fight').onclick = () => {
+  if (open.size < 16) { open.add(order[open.size]); setCoins(coins + 3); say('Boss 被击败!解锁一个新区块,并获得 3 个像素币。'); }
+  draw();
+};
+setInterval(() => {
+  const pool = cells.filter(([x, y]) => open.has(blk(x, y)));
+  if (pool.length) botPaint(pool, 0.05);
+  draw();
+}, 250);
+draw();
+</script></body></html>

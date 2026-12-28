@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素画玩法 Demo 合集</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#f5f5f5}
+  #tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:0}
+  #tabs button{padding:8px 14px;border:1px solid #ccc;border-radius:6px;background:#fafafa;cursor:pointer;font-size:14px}
+  #tabs button.on{background:#ff6900;color:#fff;border-color:#ff6900}
+  #desc{padding:8px 14px;font-size:13px;color:#555}
+  iframe{width:100%;height:calc(100vh - 110px);border:0;display:block}
+</style></head><body>
+<div id="tabs"></div>
+<div id="desc"></div>
+<iframe id="f"></iframe>
+<script>
+const D = [
+  ['自由涂鸦', 'index.html', '最基础版本:没有目标,随便涂。体会"币 + 落点 + 同事乱入"。'],
+  ['方案一:描图拼 Logo', 'logo.html', '浅色显示小米 Logo,按提示涂色,进度条涨到 100%。'],
+  ['方案二:战区认领', 'zones.html', 'Logo 分 4 个战区,你只能涂研发区,看各战区进度。'],
+  ['方案三:投票定稿', 'vote.html', '先投票选画什么,得票最高的变成目标图再拼。'],
+  ['方案四:迷雾揭晓', 'reveal.html', '图案被迷雾盖住,击败 Boss 才解锁一块。'],
+  ['升级版:战区对抗', 'battle.html', '研发区对市场区抢地盘,有捣乱者、金框守护和守护者一键恢复。'],
+  ['2.0:限时对抗', 'battle2.html', '3 分钟限时。新增 Boss 小游戏、点赞、着火区、连击、喊话、加固和结算称号。'],
+  ['抓工位物品(抓大鹅)', 'goose.html', '点物品放进 7 格,3 个相同消除。每次消除弹出一句价值观小梗。3 关,有今日事项和道具。'],
+  ['抓工位物品 2.0', 'goose2.html', '有遮挡的篮子、飞入动画和音效、🪿 三连、🧧 红包、周五紧急需求空降、求助同事、续命和战报海报。'],
+  ['合成大 Logo', 'merge.html', '合成大西瓜玩法:工牌一路合成到小米 Logo,每级对应一句价值观,有连合、首次解锁弹窗、道具和战报海报。'],
+  ['2048 · 成长之路', 't2048.html', '2048 玩法:工牌一路合成到小米 Logo,有万能鹅、紧急需求障碍块、一步多合奖励、悔步和敲块道具、战报海报。'],
+  ['跳一跳 · 办公室版', 'jump.html', '按住蓄力松开跳,台子是工位、会议室等。有完美连击、奶茶/咖啡机/准点下班奖励台、会缩小的紧急需求台、同事拉一把和战报海报。'],
+  ['跳一跳 2.0 · 价值观八站', 'jump2.html', '一路经过 8 个价值观站点,每站有专属玩法(心声、预测落点、迷雾、击掌、靶心、风、成长),到站答情景题拿金/银卡,结算给出"今天的你最像"。'],
+  ['3.0:小队协作', 'squad.html', '针对前面的问题重做:小队小画布、每人名额、先审核后生效、协作点亮、价值观任务赚币、小队只比完成度和参与率。']
+];
+const tabs = document.getElementById('tabs'), f = document.getElementById('f'), desc = document.getElementById('desc');
+function open(i) {
+  [...tabs.children].forEach((b, j) => b.className = i === j ? 'on' : '');
+  f.src = D[i][1]; desc.textContent = D[i][2];
+  location.hash = i;
+}
+D.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d[0]; b.onclick = () => open(i); tabs.appendChild(b); });
+open(Number(location.hash.slice(1)) || 0);
+</script></body></html>
