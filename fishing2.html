@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>米家钓鱼锦标赛</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#dff0fa;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#234}
+  h3{margin:4px;text-align:center}
+  #seed{font-size:12px;color:#567;text-align:center}
+  #wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;margin-top:6px}
+  .col{width:min(360px,96vw)}
+  .side{width:min(380px,96vw)}
+  canvas{width:100%;display:block;border-radius:14px;touch-action:none;cursor:ew-resize;box-shadow:0 6px 0 #9bbbd0;background:#cfe}
+  .card{background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .row{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
+  button{font-size:13px;padding:6px 10px;border-radius:14px;border:1px solid #9bb;background:#fff;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  button.main{background:#ff6900;color:#fff;border:0;font-size:15px;padding:8px 18px}
+  #stats{display:flex;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:8px}
+  #col{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .fc{border-radius:8px;background:#eef3f6;padding:4px 2px;font-size:11px;text-align:center;line-height:1.2;cursor:pointer}
+  .fc b{display:block;font-size:22px;filter:grayscale(1) opacity(.3)}
+  .fc.on b{filter:none}
+  .fc.on{background:#fff6e0;box-shadow:0 0 0 2px #ffb300}
+  .bar{height:8px;background:#dde;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#ff6900}
+  #dev{font-size:12px;padding:6px;background:#fff;border:1px dashed #aaa;border-radius:10px}
+  #dev button{margin:2px;font-size:12px}
+  #ticker{font-size:12px;color:#567;height:18px;text-align:center;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(20,30,50,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw;text-align:center}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(350px,92vw);line-height:1.65;animation:zoom .35s;max-height:92vh;overflow:auto;text-align:center}
+  #ov button{margin:4px}
+  #ov button.main{display:block;margin:8px auto 0}
+  .big{font-size:64px;line-height:1.1}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+  .it label{font-size:12px}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🐰 米家钓鱼锦标赛</h3><div style="text-align:center;font-size:12px;color:#567">米兔在冰湖上钓鱼:8 层海域,每层是一条小米产品线和一个价值观</div>
+<div id="seed"></div>
+<div id="wrap">
+ <div class="col">
+  <canvas id="c"></canvas>
+  <div id="hint" style="font-size:12px;color:#567;margin-top:6px;text-align:center">下潜时左右拖动(或 ← →)躲开障碍;钩子上浮时碰到鱼就钓上来。</div>
+ </div>
+ <div class="side">
+  <div id="stats"></div>
+  <div class="card">
+   <div class="row">
+     <label><input type="radio" name="mode" value="ice" checked> 🧊 冰钓(耗饵料)</label>
+     <label><input type="radio" name="mode" value="pro"> 🗺️ 探宝(耗藏宝图,满级装备,积分 ×2)</label>
+   </div>
+   <div class="row"><button id="cast" class="main">🎣 抛竿</button><button id="retreat">↩ 撤退重来</button></div>
+   <div id="kit"></div>
+  </div>
+  <div class="card it"><h4>携带道具(每杆可选,用掉 1 个)</h4><div id="items"></div></div>
+  <div class="card"><h4>📝 今日价值观任务(得 1 张藏宝图 + 30 代币)</h4>
+   <div><b id="tv"></b>:<span id="tp"></span></div>
+   <input id="ti" type="text" placeholder="写一句话(至少 4 个字)" style="width:100%;margin:4px 0;padding:4px"><button id="ts">提交</button> <span id="tn"></span></div>
+  <div class="card"><h4>📦 米家产品图鉴 <span id="prodN"></span></h4><div class="bar"><i id="prodB" style="width:0"></i></div><div id="prod" style="margin-top:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div><div style="font-size:11px;color:#789;margin-top:4px">每层海域藏着一个橙色产品宝箱。同一杆钓上多个产品,会触发「米家互联」加分。</div></div>
+  <div class="card"><h4>📖 价值观鱼图鉴 <span id="colN"></span></h4><div class="bar"><i id="colB" style="width:0"></i></div><div id="col" style="margin-top:6px"></div>
+   <div style="font-size:11px;color:#789;margin-top:4px">点击已收集的鱼看它的故事。数字是"全公司已钓到的同事数"(演示数据)。</div></div>
+  <div id="dev">🛠 演示模式:
+   <button id="d1">🛠 装备满级</button>
+   <button id="d2">🎁 补满饵料/藏宝图/道具</button>
+   <button id="d3">🤖 自动钓一杆</button>
+   <button id="d4">🏁 自动钓到集齐</button>
+   <button id="d5">⚡ 直接集齐看结局</button>
+   <button id="d0">⏹ 停止</button>
+   <button id="d9">🗑 重置存档</button>
+   <div id="dstat" style="color:#789"></div></div>
+  <div id="ticker"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const $ = id => document.getElementById(id);
+const PXM = 3, SURF = 120, MAXD = 560;
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const d0 = new Date(), SEED = d0.getFullYear() * 10000 + (d0.getMonth() + 1) * 100 + d0.getDate();
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2400); };
+
+// ---------- 价值观:每一层水域一个价值观,障碍是它的反面,稀有鱼是它的化身 ----------
+const ZONES = [
+  {prod:['💬','小米社区','把米粉的每条建议,当成下一版要回答的问题。'], v:'和用户交朋友', icon:'🎧', haz:['🚪','闭门造车怪'], fish:['🐬','倾听海豚','先听用户怎么说,再决定怎么做。','它总在浅水处游,因为用户就在你身边。']},
+  {prod:['📷','手机影像','拍得好不好,用测试数据说话,不靠“我觉得”。'], v:'工程师思维', icon:'📊', haz:['🎲','拍脑袋精'], fish:['🦑','数据鱿鱼','用数据说话,让事实推翻"我觉得"。','它每条触手都连着一个实验结果。']},
+  {prod:['🤖','扫地机器人','墙角、床底这些没人管的地方,它主动去扫。'], v:'主人翁精神', icon:'🙋', haz:['🗑️','这事不归我'], fish:['🦀','补位蟹','看到了就是我的事,主动补位。','它专门钻进没人管的角落。']},
+  {prod:['📶','小米路由器','连接稳定、数据安全,家里的设备才敢放心连上来。'], v:'信任第一', icon:'🤝', haz:['🌫️','猜疑迷雾'], fish:['🐙','透明章鱼','信息透明,先信任再协作。','身体是透明的,什么都不藏。']},
+  {prod:['🏠','米家互联','一台设备做不到的事,几台设备连起来就能做到。'], v:'共创共识', icon:'💡', haz:['🕳️','会议黑洞'], fish:['🐡','共创河豚','一个人快,一群人远。','遇到问题就鼓起来,把同伴都喊来一起扛。']},
+  {prod:['⌚','小米手环','走了多少步、睡得好不好,结果每天都看得见。'], v:'结果导向', icon:'🎯', haz:['🎭','过程幻影'], fish:['🦈','交付鲨','看交付,不看过程。','只要盯上目标,就不会松口。']},
+  {prod:['🚗','小米汽车','一条全新的赛道,再难也要从零开始干。'], v:'坚韧乐观', icon:'💪', haz:['☁️','丧气云'], fish:['🐢','不倒龟','跌倒了就爬起来,再试一次。','被翻过身,它还是慢慢往前爬。']},
+  {prod:['🔊','小爱同学','每天多听懂一句话,越用越懂你。'], v:'持续成长', icon:'🌱', haz:['🟢','舒适区史莱姆'], fish:['🐋','成长鲸','每天长大一点点。','越往深处游,身体越大。']}
+];
+const ZH = 70; // 每个价值观水域 70 米
+const COMMON = ['🐟','🐠','🐡'];
+const ITEMS = {
+  horn:    {e:'🐚', n:'海神号角', v:'和用户交朋友', d:'召唤一条指定的价值观鱼(要潜得到那个深度)'},
+  stab:    {e:'🛟', n:'稳定器',   v:'坚韧乐观',     d:'多撑 2 次碰撞'},
+  sonar:   {e:'📡', n:'声呐',     v:'工程师思维',   d:'上浮时显示价值观鱼的方位和距离'},
+  lantern: {e:'🏮', n:'灯笼',     v:'信任第一',     d:'照亮 300 米以下的深水'}
+};
+const BOTTLES = [
+  {q:'扫地机每次都卡在我家门槛上……', good:'记下门槛高度,转给研发同学跟进', bad:'回复"建议您把门槛移开"'},
+  {q:'手机升级后闹钟没响,我迟到了!', good:'先道歉,马上帮他排查,并把问题反馈上去', bad:'回复"请重启试试"就结束'},
+  {q:'能不能出一个更适合老人用的模式?', good:'谢谢建议,再多问几位老人的使用场景', bad:'回复"已有类似功能,请自行查找"'},
+  {q:'手环戴着跑步,表带有点闷汗', good:'问清楚使用场景,反馈给设计同学', bad:'回复"属于正常现象"'},
+  {q:'小爱老是听错我的方言', good:'请他录几句常用说法,帮助改进识别', bad:'回复"请说普通话"'},
+  {q:'路由器放在客厅,卧室信号就弱了', good:'帮他看户型,推荐合适的组网方式', bad:'回复"请靠近路由器使用"'}
+];
+const TEAMN = ZONES.map((_, i) => 300 + (SEED * (i + 3)) % 900);
+const TASKS = [['和用户交朋友', '写下今天听到的一条用户声音'], ['工程师思维', '用一个数据推翻一个"我觉得"'], ['主人翁精神', '写一件你主动补位的小事'], ['信任第一', '写一条你主动同步的信息'], ['共创共识', '给同事的方案补一条建议'], ['结果导向', '写下今天交付的一个具体成果'], ['坚韧乐观', '写一次踩坑后怎么爬起来的'], ['持续成长', '写今天新学到的一件事']];
+
+// ---------- 存档 ----------
+const KEY = 'wosMijiaFish';
+let S;
+function defState() { return {kit: {line: 3, hook: 3, sink: 1}, tokens: 60, bait: 5, charts: 0, items: {horn: 1, stab: 1, sonar: 1, lantern: 1}, col: ZONES.map(() => 0), prod: ZONES.map(() => 0), fans: 0, divers: 0, casts: 0, points: 0, best: 0, ended: false, tasks: 0}; }
+function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); S = j ? Object.assign(defState(), j) : defState(); } catch (e) { S = defState(); } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+load();
+$('seed').textContent = '今日海域 #' + SEED + ' · 全公司第 N 杆下的是同一片海';
+
+// ---------- 声音 ----------
+let AC = null, muted = false;
+function tone(f, dur, type = 'sine', vol = .1, f2) {
+  if (muted) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  splash: () => tone(500, .25, 'sine', .1, 120),
+  bump: () => tone(130, .25, 'square', .08, 70),
+  catch: () => tone(880, .08, 'triangle', .09, 1200),
+  rare: () => [659, 784, 988, 1318].forEach((f, i) => setTimeout(() => tone(f, .14, 'triangle', .1), i * 90)),
+  chest: () => [523, 784].forEach((f, i) => setTimeout(() => tone(f, .12, 'square', .05), i * 80)),
+  done: () => [523, 659, 784].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .1), i * 100))
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 装备 ----------
+const lineDepth = L => 150 + (L - 1) * 400 / 9, hookCap = L => Math.round(3 + (L - 1) * 17 / 9), sinkDepth = L => Math.round((L - 1) * 165 / 9);
+const upCost = L => 30 * L;
+let cur = null, phase = 'idle', hook = {x: W / 2, d: 0}, tx = W / 2, sea = [], bumpsLeft = 0, inv = 0, shakeT = 0, camY = 0, autoMode = null, fx = [], capMsgAt = 0, bubbles = [];
+for (let i = 0; i < 30; i++) bubbles.push({x: Math.random() * W, y: Math.random() * 1800, s: 2 + Math.random() * 4, v: 15 + Math.random() * 25});
+
+// ---------- 生成海域 ----------
+function genSea(seed, pro, hornIdx) {
+  const rng = mulberry32(seed), out = []; let id = 0;
+  const zoneAt = d => Math.min(7, Math.floor(d / ZH));
+  for (let d = 18; d <= 548; d += 17) {
+    const n = 2 + (rng() < .5 ? 1 : 0), xs = [];
+    for (let k = 0; k < n; k++) for (let tries = 0; tries < 30; tries++) { const x = 28 + rng() * (W - 56); if (xs.every(q => Math.abs(q - x) > 88)) { xs.push(x); break; } }
+    xs.forEach(x => {
+      const z = zoneAt(d), hz = rng() < .42;
+      if (hz) out.push({id: ++id, k: 'haz', e: ZONES[z].haz[0], n: ZONES[z].haz[1], zone: z, x, d, r: 19, vx: rng() < .5 ? 0 : (rng() < .5 ? -1 : 1) * (10 + rng() * 14)});
+      else out.push({id: ++id, k: 'fish', e: COMMON[Math.floor(rng() * 3)], n: '小鱼', zone: z, x, d, r: 15, vx: (rng() < .5 ? -1 : 1) * (28 + rng() * 40)});
+    });
+  }
+  ZONES.forEach((Z, i) => { if (pro || rng() < .6 || hornIdx === i) out.push({id: ++id, k: 'val', e: Z.fish[0], n: Z.fish[1], zone: i, x: 40 + rng() * (W - 80), d: i * ZH + 14 + rng() * 42, r: 20, vx: (rng() < .5 ? -1 : 1) * (22 + rng() * 22), horn: hornIdx === i}); });
+  for (let i = 0; i < (pro ? 6 : 4); i++) out.push({id: ++id, k: 'chest', e: '🎁', n: '宝箱', zone: 0, x: 30 + rng() * (W - 60), d: 40 + rng() * 480, r: 16, vx: 0});
+  ZONES.forEach((Z, i) => { if (pro || rng() < .55) out.push({id: ++id, k: 'prod', e: Z.prod[0], n: Z.prod[1], zone: i, x: 40 + rng() * (W - 80), d: i * ZH + 20 + rng() * 36, r: 18, vx: (rng() < .5 ? -1 : 1) * 12}); });
+  for (let i = 0; i < 3; i++) out.push({id: ++id, k: 'bottle', e: '💌', n: '米粉漂流瓶', zone: 0, x: 30 + rng() * (W - 60), d: 30 + rng() * 480, r: 15, vx: (rng() < .5 ? -1 : 1) * 15});
+  for (let i = 0; i < 2; i++) out.push({id: ++id, k: 'diver', e: '🤿', n: '潜水员', zone: 0, x: 30 + rng() * (W - 60), d: 60 + rng() * 440, r: 17, vx: (rng() < .5 ? -1 : 1) * 20});
+  return out;
+}
+
+// ---------- 抛竿 ----------
+function chosen() { const c = {}; Object.keys(ITEMS).forEach(k => { const el = $('it_' + k); c[k] = !!(el && el.checked) && S.items[k] > 0; }); return c; }
+function startCast(auto) {
+  if (phase !== 'idle') return;
+  const mode = auto && auto.mode ? auto.mode : ((document.querySelector('input[name=mode]:checked') || {}).value === 'pro' ? 'pro' : 'ice');
+  const pro = mode === 'pro' && S.charts > 0;
+  if (mode === 'pro' && S.charts <= 0) return toast('没有藏宝图了,去做价值观任务领一张');
+  if (!pro && S.bait <= 0) return toast('饵料用完了,等一会儿会补充(演示里每 20 秒 +1)');
+  const use = auto ? auto : chosen();
+  const hornIdx = use.horn ? (auto ? auto.hornIdx : +($('hornSel') && $('hornSel').value || 0)) : -1;
+  if (pro) S.charts--; else S.bait--;
+  Object.keys(ITEMS).forEach(k => { if (use[k]) S.items[k]--; });
+  const kit = pro ? {line: 10, hook: 10, sink: 10} : S.kit;
+  S.casts++; save();
+  cur = {devs: [], newProds: [], bottles: [], pro, use, hornIdx, line: lineDepth(kit.line), cap: hookCap(kit.hook), start: sinkDepth(kit.sink), caught: [], pts: 0, tokens: 0, bumps: 0, hearts: 3 + (use.stab ? 2 : 0), diveBonus: false, seen: {}, newVals: [], divers: 0, castNo: S.casts};
+  sea = genSea(SEED * 100 + S.casts, pro, hornIdx);
+  hook = {x: W / 2, d: cur.start}; tx = W / 2; bumpsLeft = cur.hearts; inv = 0; phase = 'down'; fx = [];
+  sfx.splash(); renderAll();
+  toast((pro ? '🗺️ 探宝' : '🧊 冰钓') + ' · 今日第 ' + S.casts + ' 杆(全公司同一片海)' + (use.horn ? ' · 🐚 已召唤' + ZONES[hornIdx].fish[1] : ''));
+}
+$('cast').onclick = () => { autoMode = null; startCast(); };
+$('retreat').onclick = () => {
+  if (phase !== 'down') return toast('只能在下潜时撤退');
+  if (cur.bumps === 0) return toast('还没撞到东西,不用撤退');
+  if (cur.pro) S.charts++; else S.bait++;
+  S.casts--; phase = 'idle'; cur = null; save(); renderAll(); toast('已撤退,饵料没有损失(同一片海,会看到一样的障碍)');
+};
+
+// ---------- 逻辑 ----------
+function bump(e) {
+  e.hit = true; cur.bumps++; bumpsLeft--; inv = .7; shakeT = .3; sfx.bump();
+  hook.x = Math.max(20, Math.min(W - 20, hook.x + (hook.x >= e.x ? 1 : -1) * 38)); tx = hook.x;
+  if (e.k === 'haz' && !cur.seen[e.zone]) { cur.seen[e.zone] = 1; toast('撞到「' + e.n + '」:' + ZONES[e.zone].v + '的反面。绕开它!'); }
+  fx.push({t: 'txt', s: '碰撞!', x: hook.x, d: hook.d, life: .8});
+  if (bumpsLeft <= 0) { turnUp('碰撞次数用完,开始上浮'); }
+}
+function turnUp(msg) {
+  phase = 'up'; cur.diveBonus = cur.bumps === 0; if (msg) toast(msg);
+  if (cur.diveBonus) { const b = 50 * (cur.pro ? 2 : 1); cur.pts += b; fx.push({t: 'txt', s: '零碰撞 +' + b, x: hook.x, d: hook.d, life: 1.2}); toast('🧠 零碰撞下潜:工程师思维 +' + b); }
+}
+function catchIt(e) {
+  const mult = cur.pro ? 2 : 1;
+  if (e.k === 'chest') { e.gone = true; const t = 20 + Math.floor(Math.random() * 20); cur.tokens += t; cur.pts += 40 * mult; sfx.chest(); fx.push({t: 'txt', s: '宝箱 +' + t + '币', x: e.x, d: e.d, life: 1}); return; }
+  if (e.k === 'prod') {
+    e.gone = true; const first = S.prod[e.zone] === 0; S.prod[e.zone]++; cur.devs.push(e.zone);
+    const link = cur.devs.length, p = (80 + (first ? 150 : 0) + (link > 1 ? 60 * (link - 1) : 0)) * mult; cur.pts += p;
+    if (first) cur.newProds.push(e.zone); sfx.rare();
+    fx.push({t: 'txt', s: e.e + ' ' + e.n + ' +' + p, x: e.x, d: e.d, life: 1.5});
+    if (link > 1) { fx.push({t: 'txt', s: '🏠 米家互联 ×' + link, x: W / 2, d: e.d - 8, life: 1.6}); toast('🏠 米家互联 ×' + link + ':共创共识,设备连得越多分越高'); }
+    return;
+  }
+  if (e.k === 'bottle') { e.gone = true; cur.bottles.push(BOTTLES[Math.floor(Math.random() * BOTTLES.length)]); sfx.chest(); fx.push({t: 'txt', s: '💌 米粉来信', x: e.x, d: e.d, life: 1.2}); return; }
+  if (e.k === 'diver') { e.gone = true; cur.divers++; cur.pts += 60 * mult; sfx.chest(); fx.push({t: 'txt', s: '潜水员 +60', x: e.x, d: e.d, life: 1}); return; }
+  if (cur.caught.length >= cur.cap) { if (performance.now() - capMsgAt > 1500) { capMsgAt = performance.now(); toast('钩子满了(容量 ' + cur.cap + '),升级「钩」可以多钓'); } return; }
+  e.gone = true;
+  if (e.k === 'val') {
+    const first = S.col[e.zone] === 0; S.col[e.zone]++; const p = 100 * mult + (first ? 200 : 0); cur.pts += p; cur.caught.push({e: e.e, v: e.zone});
+    if (first) cur.newVals.push(e.zone); sfx.rare(); fx.push({t: 'txt', s: (first ? '首次钓到 ' : '') + e.n + ' +' + p, x: e.x, d: e.d, life: 1.6});
+  } else { cur.pts += 10 * mult; cur.caught.push({e: e.e}); sfx.catch(); fx.push({t: 'txt', s: '+' + 10 * mult, x: e.x, d: e.d, life: .8}); }
+}
+function update(dt) {
+  bubbles.forEach(b => { b.y -= b.v * dt; if (b.y < -20) b.y = 1800; });
+  if (shakeT > 0) shakeT -= dt;
+  fx = fx.filter(f => (f.life -= dt) > 0);
+  sea.forEach(e => {
+    if (e.gone || !e.vx) return; e.x += e.vx * dt;
+    if (e.x < e.r) { e.x = e.r; e.vx = Math.abs(e.vx); } if (e.x > W - e.r) { e.x = W - e.r; e.vx = -Math.abs(e.vx); }
+  });
+  if (phase !== 'down' && phase !== 'up') return;
+  if (autoMode) tx = aiTarget();
+  hook.x += Math.max(-300 * dt, Math.min(300 * dt, tx - hook.x));
+  hook.x = Math.max(12, Math.min(W - 12, hook.x));
+  if (inv > 0) inv -= dt;
+  if (phase === 'down') {
+    hook.d += 50 * dt;
+    if (inv <= 0 && autoMode !== 'all') for (const e of sea) {
+      if (e.gone || e.hit || e.k === 'chest' || e.k === 'diver' || e.k === 'prod' || e.k === 'bottle') continue;
+      if (Math.hypot(e.x - hook.x, (e.d - hook.d) * PXM) < e.r + 7) { bump(e); break; }
+    }
+    if (phase === 'down' && hook.d >= cur.line) { hook.d = cur.line; turnUp('到达最大深度 ' + Math.round(cur.line) + ' 米,开始上浮'); }
+  } else {
+    hook.d -= 60 * dt;
+    for (const e of sea) {
+      if (e.gone || e.k === 'haz') continue;
+      if (Math.hypot(e.x - hook.x, (e.d - hook.d) * PXM) < e.r + 9) catchIt(e);
+    }
+    if (hook.d <= 0) finish();
+  }
+}
+
+// ---------- 结算 ----------
+let popQueue = [];
+function finish() {
+  phase = 'result'; hook.d = 0; sfx.done();
+  const c = cur, tokens = c.tokens + Math.floor(c.pts / 10); S.tokens += tokens; S.points += c.pts; S.best = Math.max(S.best, c.pts); S.divers += c.divers; save();
+  const cnt = {}; c.caught.forEach(f => cnt[f.e] = (cnt[f.e] || 0) + 1);
+  const list = Object.keys(cnt).map(k => k + '×' + cnt[k]).join(' ') || '空军';
+  const beat = Math.min(99, Math.round(c.pts / 9 + 12));
+  const html = `<div style="font-size:13px;color:#789">${c.pro ? '🗺️ 探宝' : '🧊 冰钓'} · 今日第 ${c.castNo} 杆</div>
+    <h3 style="margin:2px 0">本杆收获</h3><div style="font-size:22px">${list}${c.divers ? ' 🤿×' + c.divers : ''}</div>
+    <div style="margin:6px 0">积分 <b style="font-size:24px;color:#ff6900">${c.pts}</b>${c.diveBonus ? '(含零碰撞奖励)' : ''}<br>获得代币 🪙 ${tokens}<br>
+    <span style="font-size:12px;color:#789">超过了 ${beat}% 的同事(演示数据),并计入研发一队</span></div>
+    <button class="main" id="again">${S.col.every(x => x > 0) && S.prod.every(x => x > 0) ? '继续钓' : '再钓一杆'}</button>`;
+  popQueue = c.newVals.map(z => ['story', z]).concat(c.newProds.map(z => ['prod', z])).concat(c.bottles.slice(0, 1).map(b => ['bottle', b])); popQueue.push(['result', html]);
+  cur = null; renderAll(); nextPop();
+}
+function nextPop() {
+  const q = popQueue.shift();
+  if (!q) return afterAll();
+  if (q[0] === 'prod') {
+    const Z = ZONES[q[1]];
+    show(`<div style="color:#e65100;font-size:13px">📦 解锁产品 · ${S.prod.filter(x => x > 0).length}/8</div>
+      <div class="big">${Z.prod[0]}</div><h3 style="margin:2px 0">${Z.prod[1]}</h3>
+      <div style="background:#fff3e0;border-radius:10px;padding:6px 10px;margin:6px 0"><b>${Z.icon} ${Z.v}</b><br>${Z.prod[2]}</div>
+      <div style="font-size:12px;color:#789">在「${Z.v}」海域找到。同一杆钓上的产品越多,米家互联加分越高。</div>
+      <button class="main" id="nx">继续</button>`);
+    $('nx').onclick = nextPop; if (autoMode) setTimeout(() => $('nx') && $('nx').click(), 500); return;
+  }
+  if (q[0] === 'bottle') {
+    const b = q[1], opts = Math.random() < .5 ? [b.good, b.bad] : [b.bad, b.good];
+    show(`<div style="color:#c2185b;font-size:13px">💌 米粉漂流瓶</div><div style="font-size:15px;margin:8px 0;background:#fce4ec;border-radius:10px;padding:8px">"${b.q}"</div>
+      <div style="font-size:13px;margin-bottom:4px">你会怎么回?</div>
+      ${opts.map((o, i) => `<button class="opt" data-g="${o === b.good ? 1 : 0}" style="display:block;width:100%;text-align:left;margin:4px 0">${'AB'[i]}. ${o}</button>`).join('')}
+      <div style="font-size:11px;color:#999">米粉来信是演示用的虚构内容</div>`);
+    const pick = g => {
+      if (g) { S.fans++; S.points += 50; S.tokens += 20; } save(); renderAll();
+      show(`<h3 style="margin:2px 0">${g ? '💛 米粉觉得被认真对待了' : '🤔 米粉有点失望'}</h3>
+        <div style="font-size:13px;margin:6px 0">更好的回法:<b>${b.good}</b></div>
+        <div style="background:#fff6e0;border-radius:10px;padding:6px 10px;font-size:13px">🎧 和用户交朋友:先听懂用户遇到了什么,再想怎么解决。</div>
+        ${g ? '<div style="margin-top:6px">米粉好感 +1,积分 +50,代币 +20</div>' : ''}<button class="main" id="nx">继续</button>`);
+      $('nx').onclick = nextPop; if (autoMode) setTimeout(() => $('nx') && $('nx').click(), 500);
+    };
+    document.querySelectorAll('#obox .opt').forEach(el => el.onclick = () => pick(el.dataset.g === '1'));
+    if (autoMode) setTimeout(() => pick(true), 600); return;
+  }
+  if (q[0] === 'story') {
+    const Z = ZONES[q[1]]; show(`<div style="color:#b8860b;font-size:13px">🎉 首次钓到 · 图鉴 ${S.col.filter(x => x > 0).length}/8</div>
+      <div class="big">${Z.fish[0]}</div><h3 style="margin:2px 0">${Z.fish[1]}</h3>
+      <div style="background:#fff6e0;border-radius:10px;padding:6px 10px;margin:6px 0"><b>${Z.icon} ${Z.v}</b><br>${Z.fish[2]}</div>
+      <div style="font-size:12px;color:#789">${Z.fish[3]}<br>它活动的水域里,最大的阻碍是「${Z.haz[0]} ${Z.haz[1]}」。</div>
+      <button class="main" id="nx">继续</button>`);
+    $('nx').onclick = nextPop; if (autoMode) setTimeout(() => $('nx') && $('nx').click(), 500);
+  } else { show(q[1]); $('again').onclick = () => { hide(); nextPop(); }; if (autoMode) setTimeout(() => { if (autoMode && $('again')) $('again').click(); }, 700); }
+}
+function afterAll() {
+  hide(); phase = 'idle'; renderAll();
+  if (S.col.every(x => x > 0) && S.prod.every(x => x > 0) && !S.ended) { S.ended = true; save(); ending(); }
+  else if (autoMode === 'all') { if (S.col.every(x => x > 0) && S.prod.every(x => x > 0)) setAuto(null); else autoCastNext(); }
+  else if (autoMode === 'one') setAuto(null);
+}
+function ending() {
+  sfx.rare();
+  show(`<div class="big">🏆</div><h3 style="margin:2px 0">价值观钓王 · 米家全家桶</h3>
+    <div style="font-size:22px;letter-spacing:3px">${ZONES.map(z => z.fish[0]).join('')}</div>
+    <div style="font-size:22px;letter-spacing:3px">${ZONES.map(z => z.prod[0]).join('')}</div>
+    你集齐了 8 条价值观鱼和 8 件米家产品,回复了 ${S.fans} 封米粉来信。<br>每一件都是绕开一个"阻碍"之后才钓到的。<br>
+    <span style="font-size:12px;color:#789">全队集齐后可解锁全员福利(演示)</span>
+    <button class="main" id="ps">🖼 生成战报海报</button><button id="go2">继续钓</button>`);
+  $('ps').onclick = poster; $('go2').onclick = () => { hide(); setAuto(null); };
+  if (autoMode) setAuto(null);
+}
+function poster() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 860; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 860); gr.addColorStop(0, '#7ec8f0'); gr.addColorStop(1, '#0a1e50'); g.fillStyle = gr; g.fillRect(0, 0, 540, 860);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 42px sans-serif'; g.fillText('米家钓鱼锦标赛', 270, 80);
+  g.font = '24px sans-serif'; g.fillText(S.col.every(x => x > 0) && S.prod.every(x => x > 0) ? '🏆 价值观钓王 · 米家全家桶' : '图鉴 ' + S.col.filter(x => x > 0).length + ' / 8', 270, 120);
+  ZONES.forEach((Z, i) => {
+    const x = 70 + (i % 4) * 133, y = 190 + Math.floor(i / 4) * 230, on = S.col[i] > 0;
+    g.fillStyle = on ? 'rgba(255,246,224,.95)' : 'rgba(255,255,255,.18)'; g.fillRect(x - 60, y - 60, 120, 200);
+    g.globalAlpha = on ? 1 : .3; g.font = '56px serif'; g.fillStyle = '#333'; g.fillText(Z.fish[0], x, y + 10);
+    g.font = 'bold 18px sans-serif'; g.fillText(Z.fish[1], x, y + 50); g.font = '14px sans-serif'; g.fillText(Z.v, x, y + 76);
+    g.font = '13px sans-serif'; g.fillText(on ? '已钓到 ×' + S.col[i] : '未钓到', x, y + 100); g.globalAlpha = 1;
+  });
+  ZONES.forEach((Z, i) => { g.globalAlpha = S.prod[i] ? 1 : .25; g.font = '40px serif'; g.fillText(Z.prod[0], 50 + i * 63, 650); g.globalAlpha = 1; });
+  g.fillStyle = '#fff'; g.font = '18px sans-serif'; g.fillText('米家产品 ' + S.prod.filter(x => x > 0).length + ' / 8 · 米粉好感 ' + S.fans, 270, 685);
+  g.fillStyle = '#fff'; g.font = '26px sans-serif'; g.fillText('今日积分 ' + S.points + ' · 最高一杆 ' + S.best, 270, 720);
+  g.font = '20px sans-serif'; g.fillText('为研发一队贡献 ' + S.points + ' 分 · 来比比谁钓得多', 270, 740);
+  const a = document.createElement('a'); a.download = '米家钓鱼战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+function show(h) { $('obox').innerHTML = h; $('ov').style.display = 'flex'; }
+function hide() { $('ov').style.display = 'none'; }
+
+// ---------- 自动钓(演示) ----------
+function aiTarget() {
+  if (phase === 'down') {
+    let best = hook.x, bc = 1e9;
+    for (let x = 16; x <= W - 16; x += 8) {
+      let c = Math.abs(x - hook.x) * .15;
+      for (const e of sea) {
+        if (e.gone || e.hit || e.k === 'chest' || e.k === 'diver' || e.k === 'prod' || e.k === 'bottle') continue;
+        const dy = (e.d - hook.d) * PXM; if (dy < -20 || dy > 90) continue;
+        const ex = e.x + (e.vx || 0) * Math.max(0, dy) / 150; if (Math.abs(ex - x) < e.r + 22) c += 200;
+      }
+      if (c < bc) { bc = c; best = x; }
+    }
+    return best;
+  }
+  let t = null, bd = 1e9;
+  for (const e of sea) {
+    if (e.gone || e.k === 'haz' || e.d >= hook.d) continue;
+    if (cur.caught.length >= cur.cap && e.k !== 'chest' && e.k !== 'diver' && e.k !== 'prod' && e.k !== 'bottle') continue;
+    const w = e.k === 'val' && S.col[e.zone] === 0 ? 0.25 : e.k === 'prod' && S.prod[e.zone] === 0 ? 0.25 : e.k === 'prod' ? 0.6 : e.k === 'val' ? 0.7 : e.k === 'bottle' ? 0.6 : e.k === 'chest' ? 0.9 : 1;
+    const dist = (hook.d - e.d) * w; if (dist < bd && hook.d - e.d < 140) { bd = dist; t = e; }
+  }
+  return t ? t.x + (t.vx || 0) * .1 : hook.x;
+}
+function setAuto(m) { autoMode = m; $('dstat').textContent = m === 'all' ? '自动钓到集齐图鉴中……(' + S.col.filter(x => x > 0).length + '/8)' : m === 'one' ? '自动钓一杆中……' : ''; }
+function autoCastNext() {
+  const pro = S.charts > 0; if (S.bait < 1) S.bait = 5; document.querySelectorAll('input[name=mode]').forEach(r => { r.checked = r.value === (pro ? 'pro' : 'ice'); });
+  S.kit = {line: 10, hook: 10, sink: S.kit.sink};
+  const want = S.col.findIndex(x => x === 0);
+  const use = {horn: S.items.horn > 0 && want >= 0, stab: S.items.stab > 0, sonar: false, lantern: S.items.lantern > 0, hornIdx: want, mode: pro ? 'pro' : 'ice'};
+  if (S.items.horn < 1) S.items.horn = 1;
+  setTimeout(() => { if (autoMode === 'all') startCast(use); }, 600);
+}
+$('d3').onclick = () => { if (phase !== 'idle') return; setAuto('one'); if (S.bait < 1 && S.charts < 1) S.bait = 5; startCast({horn: false, stab: true, sonar: false, lantern: S.items.lantern > 0}); };
+$('d4').onclick = () => { if (phase !== 'idle') return; S.ended = false; setAuto('all'); S.items = {horn: 9, stab: 9, sonar: 9, lantern: 9}; S.charts += 8; autoCastNext(); };
+$('d5').onclick = () => { setAuto(null); if (phase !== 'idle') { phase = 'idle'; cur = null; } S.col = S.col.map(x => x || 1); S.prod = S.prod.map(x => x || 1); S.fans = Math.max(S.fans, 3); S.points = Math.max(S.points, 1860); S.best = Math.max(S.best, 420); S.ended = true; save(); renderAll(); ending(); };
+$('d1').onclick = () => { S.kit = {line: 10, hook: 10, sink: 10}; save(); renderAll(); toast('装备已满级(冰钓也能潜到 550 米)'); };
+$('d2').onclick = () => { S.bait = 10; S.charts = 5; S.tokens += 500; S.items = {horn: 5, stab: 5, sonar: 5, lantern: 5}; save(); renderAll(); toast('已补满'); };
+$('d0').onclick = () => setAuto(null);
+$('d9').onclick = () => { S = defState(); save(); phase = 'idle'; cur = null; setAuto(null); hide(); renderAll(); toast('存档已重置'); };
+
+// ---------- 价值观任务 ----------
+let task = TASKS[SEED % 8];
+function renderTask() { $('tv').textContent = task[0]; $('tp').textContent = task[1]; $('tn').textContent = '已完成 ' + S.tasks + ' 次'; }
+$('ts').onclick = () => {
+  const v = ($('ti').value || '').trim(); if (v.length < 4) return toast('至少写 4 个字,写具体一点');
+  S.charts++; S.tokens += 30; S.tasks++; $('ti').value = ''; task = TASKS[Math.floor(Math.random() * 8)]; save(); renderAll(); toast('AI 初筛通过:+1 张 🗺️ 藏宝图,+30 🪙');
+};
+
+// ---------- 界面 ----------
+function renderAll() {
+  $('stats').innerHTML = `<span>🪱 饵料 <b>${S.bait}</b>/10</span><span>🗺️ 藏宝图 <b>${S.charts}</b></span><span>🪙 代币 <b>${S.tokens}</b></span><span>⭐ 积分 <b>${S.points}</b></span>`;
+  const busy = phase !== 'idle';
+  $('cast').disabled = busy; $('retreat').disabled = phase !== 'down';
+  const rows = [['line', '🧵 线', '最大深度', L => Math.round(lineDepth(L)) + ' 米'], ['hook', '🪝 钩', '一杆最多钓', L => hookCap(L) + ' 条'], ['sink', '⚓ 坠', '起始深度', L => sinkDepth(L) + ' 米']];
+  $('kit').innerHTML = rows.map(([k, n, d, f]) => `<div class="row">${n} Lv.${S.kit[k]} <span style="color:#789;font-size:12px">${d} ${f(S.kit[k])}</span> ${S.kit[k] < 10 ? `<button data-k="${k}" class="up" ${busy || S.tokens < upCost(S.kit[k]) ? 'disabled' : ''}>升级 🪙${upCost(S.kit[k])}</button>` : '<span>已满级</span>'}</div>`).join('');
+  document.querySelectorAll('#kit .up').forEach(b => b.onclick = () => { const k = b.dataset.k; if (S.tokens >= upCost(S.kit[k])) { S.tokens -= upCost(S.kit[k]); S.kit[k]++; save(); renderAll(); } });
+  const prev = {}; Object.keys(ITEMS).forEach(k => { const el = $('it_' + k); prev[k] = el ? el.checked : false; });
+  const hs = $('hornSel') ? $('hornSel').value : '0';
+  $('items').innerHTML = Object.keys(ITEMS).map(k => { const I = ITEMS[k]; return `<div class="row"><label><input type="checkbox" id="it_${k}" ${S.items[k] <= 0 || busy ? 'disabled' : ''} ${prev[k] && S.items[k] > 0 ? 'checked' : ''}> ${I.e} ${I.n} ×${S.items[k]}</label>
+    <span style="color:#789;font-size:11px">${I.v}:${I.d}</span>${k === 'horn' ? `<select id="hornSel">${ZONES.map((z, i) => `<option value="${i}">${z.fish[0]}${z.fish[1]}${S.col[i] ? '' : ' (未钓到)'}</option>`).join('')}</select>` : ''}</div>`; }).join('');
+  if ($('hornSel')) $('hornSel').value = hs;
+  const pn = S.prod.filter(x => x > 0).length; $('prodN').textContent = pn + ' / 8 · 米粉好感 ' + S.fans; $('prodB').style.width = pn / 8 * 100 + '%';
+  $('prod').innerHTML = ZONES.map((Z, i) => `<div class="fc ${S.prod[i] ? 'on' : ''}" data-p="${i}"><b>${S.prod[i] ? Z.prod[0] : '📦'}</b>${S.prod[i] ? Z.prod[1] : '???'}<br><span style="color:#789">${Z.icon}${Z.v.slice(0, 4)}</span></div>`).join('');
+  document.querySelectorAll('#prod .fc.on').forEach(el => el.onclick = () => { const Z = ZONES[+el.dataset.p]; show(`<div class="big">${Z.prod[0]}</div><h3 style="margin:2px 0">${Z.prod[1]}</h3><div style="background:#fff3e0;border-radius:10px;padding:6px 10px;margin:6px 0"><b>${Z.icon} ${Z.v}</b><br>${Z.prod[2]}</div><button class="main" id="cl">关闭</button>`); $('cl').onclick = hide; });
+  const n = S.col.filter(x => x > 0).length; $('colN').textContent = n + ' / 8'; $('colB').style.width = n / 8 * 100 + '%';
+  $('col').innerHTML = ZONES.map((Z, i) => `<div class="fc ${S.col[i] ? 'on' : ''}" data-i="${i}"><b>${S.col[i] ? Z.fish[0] : '❔'}</b>${S.col[i] ? Z.fish[1] : '???'}<br><span style="color:#789">${S.col[i] ? '×' + S.col[i] + ' · ' : ''}${(TEAMN[i] + (S.col[i] ? 1 : 0)).toLocaleString()} 人</span></div>`).join('');
+  document.querySelectorAll('#col .fc.on').forEach(el => el.onclick = () => { const Z = ZONES[+el.dataset.i]; show(`<div class="big">${Z.fish[0]}</div><h3 style="margin:2px 0">${Z.fish[1]}</h3><div style="background:#fff6e0;border-radius:10px;padding:6px 10px;margin:6px 0"><b>${Z.icon} ${Z.v}</b><br>${Z.fish[2]}</div><div style="font-size:12px;color:#789">${Z.fish[3]}<br>水域深度 ${Z.fish.length && ZONES.indexOf(Z) * ZH}–${(ZONES.indexOf(Z) + 1) * ZH} 米 · 障碍:${Z.haz[0]} ${Z.haz[1]}</div><button class="main" id="cl">关闭</button>`); $('cl').onclick = hide; });
+  renderTask();
+}
+
+// ---------- 输入 ----------
+function px(e) { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; }
+cv.addEventListener('pointermove', e => { if (phase === 'down' || phase === 'up') tx = px(e); });
+cv.addEventListener('pointerdown', e => { if (phase === 'down' || phase === 'up') tx = px(e); });
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') tx = Math.max(12, tx - 50); if (e.key === 'ArrowRight') tx = Math.min(W - 12, tx + 50); });
+
+// ---------- 绘制 ----------
+const sy = d => SURF + d * PXM - camY;
+function water(d) { const t = Math.min(1, d / 520), a = [168, 224, 247], b = [6, 18, 60]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
+function draw(now) {
+  const hd = phase === 'idle' || phase === 'result' ? 0 : hook.d;
+  const targetCam = Math.max(0, SURF + hd * PXM - 210); camY += (targetCam - camY) * .15;
+  ctx.save(); if (shakeT > 0) ctx.translate((Math.random() - .5) * 8, (Math.random() - .5) * 8);
+  // 天空 + 冰面
+  ctx.fillStyle = '#dff3ff'; ctx.fillRect(0, 0, W, H);
+  const sf = SURF - camY;
+  // 水(按深度分条)
+  for (let d = 0; d < MAXD; d += 20) { const y = sy(d); if (y > H || y + 20 * PXM < 0) continue; ctx.fillStyle = water(d + 10); ctx.fillRect(0, Math.max(sf, y), W, 20 * PXM + 1); }
+  if (sf > -400) {
+    ctx.fillStyle = '#f4fbff'; ctx.fillRect(0, sf - 60, W, 60); ctx.fillStyle = '#cfe9f7'; ctx.fillRect(0, sf - 6, W, 6);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, sf - 60, W, 4);
+    ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText('⛺', 70, sf - 14); ctx.fillText('🐰', W / 2 - 22, sf - 12); ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#ff6900'; ctx.fillText('米兔', W / 2 - 22, sf - 42); ctx.font = '30px serif'; ctx.fillText('❄️', 300, sf - 22);
+    ctx.fillStyle = '#9bc3dc'; ctx.beginPath(); ctx.ellipse(W / 2, sf, 24, 6, 0, 0, 6.29); ctx.fill();
+  }
+  // 价值观水域标签
+  ZONES.forEach((Z, i) => { const y = sy(i * ZH); if (y < -20 || y > H + 20) return; ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(Z.prod[0] + ' ' + Z.prod[1] + ' × ' + Z.icon + ' ' + Z.v + ' · ' + i * ZH + 'm', 6, y + 14); });
+  // 气泡
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; bubbles.forEach(b => { const y = ((b.y - camY * .4) % 1800 + 1800) % 1800; if (y < H) { ctx.beginPath(); ctx.arc(b.x, y + SURF * 0, b.s, 0, 6.29); ctx.fill(); } });
+  // 实体
+  const active = phase === 'down' || phase === 'up';
+  sea.forEach(e => {
+    if (e.gone) return; const y = sy(e.d); if (y < -30 || y > H + 30) return;
+    ctx.save(); ctx.translate(e.x, y);
+    if (e.k === 'prod') { ctx.fillStyle = 'rgba(255,105,0,.92)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-20, -20, 40, 40, 9) : ctx.rect(-20, -20, 40, 40); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    if (e.k === 'val') { const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 34); g.addColorStop(0, 'rgba(255,214,64,.9)'); g.addColorStop(1, 'rgba(255,214,64,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, 6.29); ctx.fill(); }
+    if (e.k === 'haz') { ctx.strokeStyle = 'rgba(229,57,53,.75)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, e.r + 3, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); }
+    if (e.hit) ctx.globalAlpha = .55;
+    ctx.font = (e.k === 'prod' ? 24 : e.r * 1.7) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (e.vx < 0 && (e.k === 'fish' || e.k === 'val')) ctx.scale(-1, 1); ctx.fillText(e.e, 0, 2);
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+    if (active && (e.k === 'haz' || e.k === 'val' || e.k === 'prod') && Math.abs(e.d - hook.d) * PXM < 100) { ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = e.k === 'val' ? '#fff3b0' : e.k === 'prod' ? '#ffd7b0' : '#ffd0d0'; ctx.fillText(e.n, e.x, y + e.r + 12); }
+  });
+  // 线和钩
+  const hy = sy(hd), hx = phase === 'idle' || phase === 'result' ? W / 2 : hook.x;
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W / 2, sf); ctx.quadraticCurveTo(W / 2, (sf + hy) / 2, hx, hy); ctx.stroke();
+  ctx.save(); ctx.translate(hx, hy); if (inv > 0 && Math.floor(now / 80) % 2) ctx.globalAlpha = .4;
+  ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.fillText('🪝', 0, 8); ctx.restore();
+  if (cur) cur.caught.slice(-8).forEach((f, i) => { ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.fillText(f.e, hx + ((i % 2) ? 12 : -12), hy + 18 + i * 9); });
+  // 黑暗 + 灯笼
+  if (active) {
+    const lant = cur && cur.use.lantern, a = Math.min(1, Math.max(0, (hook.d - 250) / 100)) * (lant ? .35 : .93);
+    if (a > 0) { const g = ctx.createRadialGradient(hx, hy, 10, hx, hy, lant ? 210 : 95); g.addColorStop(0, 'rgba(0,4,24,0)'); g.addColorStop(.55, `rgba(0,4,24,${a * .4})`); g.addColorStop(1, `rgba(0,4,24,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  }
+  // 飘字
+  fx.forEach(f => { if (f.t === 'txt') { ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 3; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; const y = sy(f.d) - (1.6 - f.life) * 22; ctx.strokeText(f.s, Math.max(60, Math.min(W - 60, f.x)), y); ctx.fillText(f.s, Math.max(60, Math.min(W - 60, f.x)), y); ctx.globalAlpha = 1; } });
+  // 声呐:价值观鱼方位
+  if (phase === 'up' && cur.use.sonar) {
+    sea.filter(e => !e.gone && e.k === 'val' && e.d < hook.d).forEach(e => { const y = sy(e.d); if (y < 20) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(Math.max(4, Math.min(W - 84, e.x - 40)), 40, 80, 18); ctx.fillStyle = '#ffe082'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('↑ ' + e.e + ' ' + Math.round(hook.d - e.d) + 'm', Math.max(44, Math.min(W - 44, e.x)), 53); } else if (y < H) { ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, y, 26, 0, 6.29); ctx.stroke(); } });
+  }
+  ctx.restore();
+  // HUD
+  ctx.textAlign = 'left'; ctx.fillStyle = '#123'; ctx.font = 'bold 13px sans-serif';
+  if (phase === 'idle') { ctx.fillText('🎣 准备抛竿', 10, 22); ctx.font = '12px sans-serif'; ctx.fillText('右侧选好模式和道具,点「抛竿」', 10, 40); }
+  else if (cur) {
+    ctx.fillStyle = hd > 250 ? '#fff' : '#123'; ctx.fillText((phase === 'down' ? '⬇ 下潜 ' : phase === 'up' ? '⬆ 上浮 ' : '') + Math.round(hd) + ' 米', 10, 22);
+    ctx.fillText('❤️'.repeat(Math.max(0, bumpsLeft)) + '🖤'.repeat(Math.max(0, cur.hearts - Math.max(0, bumpsLeft))), 10, 40);
+    ctx.textAlign = 'right'; ctx.fillText('🪝 ' + cur.caught.length + '/' + cur.cap + ' · 积分 ' + cur.pts, W - 10, 22);
+    ctx.font = '11px sans-serif'; ctx.fillText('最深 ' + Math.round(cur.line) + ' 米', W - 10, 40);
+  }
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function loop(now) { const dt = Math.min(.033, (now - last) / 1000); last = now; update(dt); draw(now); requestAnimationFrame(loop); }
+setInterval(() => { if (S.bait < 10 && phase === 'idle') { S.bait++; save(); renderAll(); } }, 20000);
+setInterval(() => { const m = MATES[Math.floor(Math.random() * MATES.length)], z = ZONES[Math.floor(Math.random() * 8)], a = ['钓到了 ' + z.fish[0] + z.fish[1], '钓上了 ' + z.prod[0] + z.prod[1], '触发了 🏠 米家互联 ×4', '认真回复了一封 💌 米粉来信', '被 ' + z.haz[0] + z.haz[1] + ' 撞了一下', '零碰撞下潜到了 550 米', '集齐了 8 条价值观鱼', '用 🐚 召唤出了 ' + z.fish[0]]; $('ticker').textContent = '📣 ' + m + ' ' + a[Math.floor(Math.random() * a.length)]; }, 3000);
+renderAll(); requestAnimationFrame(loop);
+</script></body></html>
