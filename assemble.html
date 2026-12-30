@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>手机组装传奇</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+h3{margin:4px;text-align:center}
+.sub{font-size:11px;color:#8a6a50;text-align:center;margin-bottom:4px}
+#main{width:min(520px,100%);margin:0 auto}
+#mute{position:fixed;top:8px;right:8px;z-index:50;font-size:20px;border:0;background:#fff;border-radius:50%;width:38px;height:38px;box-shadow:0 2px 6px #0003;cursor:pointer}
+#tick{overflow:hidden;white-space:nowrap;background:#fff;border-radius:8px;font-size:12px;padding:4px 0;margin-bottom:5px;color:#7a5a40}
+#tickIn{display:inline-block;padding-left:100%;animation:mq 42s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+#hud{display:block;text-align:center;line-height:1.7;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:4px}
+#hud b{color:#ff6900}
+.tbar{height:7px;background:#f1dcc8;border-radius:4px;overflow:hidden;margin-bottom:6px}
+.tbar i{display:block;height:100%;background:#ff6900;width:0}
+#orders{display:flex;gap:6px;min-height:128px;margin-bottom:6px;overflow:hidden}
+.card{flex:1 1 0;min-width:0;max-width:50%;background:#fff;border-radius:10px;padding:4px 5px;border:2px solid transparent;cursor:pointer;font-size:11px;position:relative;animation:cin .35s ease-out;display:flex;flex-direction:column;gap:2px}
+@keyframes cin{from{transform:translateX(70px);opacity:0}to{transform:none;opacity:1}}
+.card.sel{border-color:#ff6900;box-shadow:0 0 0 2px #ffcf9f}
+.card.rush{background:#fff0e6}
+.card.angry{background:#ffe0dc;animation:shk .4s infinite}
+.card.cmp{background:#efe6ff}
+.card .ch{display:flex;justify-content:space-between;align-items:center;font-size:24px;line-height:1}
+.card .tg{font-size:11px;color:#d33;font-weight:700}
+.card .dsc{line-height:1.25;min-height:42px;color:#4a3a2c}
+.card .ic{font-size:15px;min-height:19px;letter-spacing:1px;white-space:nowrap;overflow:hidden}
+.card .pgs{font-size:10px;color:#ff6900;letter-spacing:1px}
+.pbar{height:6px;background:#f1dcc8;border-radius:3px;overflow:hidden}
+.pbar i{display:block;height:100%;background:#4caf50}
+.pbar i.m{background:#ffb300}.pbar i.l{background:#e53935}
+.retry{border:0;background:#e53935;color:#fff;border-radius:6px;font-size:11px;padding:3px;cursor:pointer}
+#bench{position:relative;background:#ffe8cf;border-radius:14px;padding:6px;box-shadow:0 5px 0 #e0b98f;margin-bottom:6px}
+#cv{width:100%;display:block;border-radius:10px;background:#fbe3c4}
+#bench.shake{animation:shk .3s}
+@keyframes shk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#toast{position:absolute;left:8px;right:8px;top:8px;text-align:center;font-size:13px;font-weight:700;color:#fff;background:#3a2a1ccc;border-radius:8px;padding:4px 6px;display:none;pointer-events:none}
+#npc{position:absolute;left:10px;bottom:10px;font-size:13px;background:#fff;border-radius:10px;padding:3px 8px;display:none}
+#task{position:absolute;display:none;font-size:26px;border:0;background:#fff8;border-radius:50%;width:42px;height:42px;cursor:pointer;animation:pop .5s infinite alternate}
+@keyframes pop{to{transform:scale(1.15)}}
+.fl{position:absolute;top:40%;font-weight:800;font-size:16px;pointer-events:none;animation:fup 1s ease-out forwards;text-shadow:0 1px 0 #fff}
+@keyframes fup{to{transform:translateY(-60px);opacity:0}}
+#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:6px}
+.btn{border:0;border-radius:10px;background:#fff;padding:8px 2px;font-size:12px;cursor:pointer;box-shadow:0 3px 0 #e0b98f;color:#3a2a1c;font-family:inherit}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #e0b98f}
+.btn.pri{background:#ff6900;color:#fff;box-shadow:0 3px 0 #b84a00;font-weight:700}
+.btn.off{opacity:.45}
+#shelfHint{font-size:11px;color:#8a6a50;margin:0 2px 3px}
+#shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:8px}
+.part{position:relative;border:0;background:#fff;border-radius:10px;padding:5px 1px 4px;cursor:pointer;box-shadow:0 3px 0 #e0b98f;font-family:inherit;color:#3a2a1c;display:flex;flex-direction:column;align-items:center;gap:1px}
+.part:active{transform:translateY(2px)}
+.part .pe{font-size:24px;line-height:1.1}.part .pn{font-size:10.5px}
+.part .dfx{display:none;position:absolute;right:2px;top:1px;font-style:normal;font-size:12px;color:#e53935}
+.part.bad .dfx{display:block;animation:blk 1.8s infinite}
+.part.bad::after{content:"";position:absolute;left:5px;top:6px;width:6px;height:6px;border-radius:50%;background:#e53935;animation:blk 1.8s infinite}
+@keyframes blk{0%,70%{opacity:0}75%,100%{opacity:1}}
+.lamp .part.bad{box-shadow:0 0 0 2px #e53935,0 0 10px #e53935}
+.lamp .part.bad .dfx{animation:none;font-size:17px;opacity:1}
+.lamp .part.bad::after{animation:none;opacity:1;width:9px;height:9px}
+.note{font-size:11px;color:#8a6a50;text-align:center;margin:6px 0}
+details{background:#fff;border-radius:10px;padding:6px 10px;font-size:12px;margin-bottom:8px}
+details li{margin:3px 0}
+#demo{border:2px dashed #c9a27a;border-radius:12px;padding:8px;margin:10px 0 24px;background:#fff8ef}
+#demo .t{font-size:13px;font-weight:700;margin-bottom:6px}
+#demo .row{display:flex;flex-wrap:wrap;gap:6px}
+#demo .btn{flex:1 1 auto;padding:7px 8px}
+#dstat{font-size:11px;color:#8a6a50;margin-top:5px}
+#modal{display:none;position:fixed;inset:0;background:#000a;z-index:40;align-items:center;justify-content:center;padding:10px}
+.mc{background:#fff8ef;border-radius:16px;padding:14px;width:min(440px,100%);max-height:94vh;overflow:auto;font-size:13px;line-height:1.5}
+.mc h2{margin:0 0 4px;text-align:center;color:#ff6900}
+.mc .bv{text-align:center;font-weight:700;font-size:15px;margin:4px 0}
+.mc p{margin:5px 0}.mc .sm{font-size:11px;color:#8a6a50}
+.mc .btn{display:block;width:100%;margin-top:8px;padding:10px;font-size:14px}
+.mc table{width:100%;border-collapse:collapse;font-size:12.5px}
+.mc td{padding:3px 4px;border-bottom:1px solid #f0dcc4}
+.mc td:last-child{text-align:right;font-weight:700;color:#ff6900}
+.opt{display:block;width:100%;text-align:left;border:2px solid #e0b98f;background:#fff;border-radius:10px;padding:8px;margin-top:6px;font-size:13px;cursor:pointer;font-family:inherit;color:#3a2a1c}
+.shop{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#fff;border-radius:8px;padding:5px 8px;margin-top:5px;font-size:12px}
+.shop button{border:0;background:#ff6900;color:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:12px}
+.shop button:disabled{background:#ccc}
+.cdx{display:flex;gap:5px;margin-top:5px}
+.cdx div{flex:1;background:#fff;border-radius:8px;padding:5px;font-size:11px;text-align:center}
+.cdx .lk{opacity:.4}
+</style></head><body>
+<button id="mute" title="静音/开启声音">🔊</button>
+<div id="main">
+<h3>📱 手机组装传奇</h3>
+<div class="sub" id="seedNote"></div>
+<div id="tick"><span id="tickIn"></span></div>
+<div id="hud"></div>
+<div class="tbar"><i id="tb"></i></div>
+<div id="orders"></div>
+<div id="bench"><canvas id="cv" width="640" height="420"></canvas><div id="toast"></div><div id="npc"></div><button id="task"></button></div>
+<div id="acts">
+<button class="btn" id="bUndo">↩ 拆一步</button>
+<button class="btn pri" id="bDel">📦 交付</button>
+<button class="btn" id="bQC">🔍 品检 🗑</button>
+<button class="btn" id="bHelp">🙋 喊同事帮忙</button>
+</div>
+<div id="shelfHint"></div>
+<div id="shelf"></div>
+<div class="note">点订单卡选单 → 按顾客的话依次点零件 → 📦 交付。装错了点「↩ 拆一步」。零件上闪 ⚠ 先 🔍 品检。</div>
+<details><summary>📖 8 条价值观 × 小米产品(演示内容)</summary><ul id="vlist" style="padding-left:18px;margin:6px 0"></ul></details>
+<div id="demo"><div class="t">🛠 演示模式</div><div class="row">
+<button class="btn" id="dAuto">🤖 自动装配</button>
+<button class="btn" id="dSkip">⏩ 跳过今天</button>
+<button class="btn" id="dClear">🏁 自动通关三天</button>
+<button class="btn" id="dInst">⚡ 直接看结算</button>
+<button class="btn" id="dStop">⏹ 停止</button></div><div id="dstat">当前:手动</div></div>
+</div>
+<div id="modal"></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const DT=new Date();
+const SEED=DT.getFullYear()*10000+(DT.getMonth()+1)*100+DT.getDate();
+$('seedNote').textContent='📅 今日种子 '+SEED+':全公司同一天的订单序列相同 · 页面内数据均为演示';
+
+const P={
+ board:{n:'主板',e:'🟩',std:1},bat_s:{n:'标准电池',e:'🔋',std:1},bat_l:{n:'大容量电池',e:'🔋⚡'},
+ cam_s:{n:'标准摄像头',e:'📷',std:1},cam_n:{n:'夜景摄像头',e:'🌙'},screen:{n:'屏幕',e:'📱',std:1},
+ back_o:{n:'橙色后盖',e:'🟧'},back_k:{n:'黑色后盖',e:'⬛'},back_w:{n:'白色后盖',e:'⬜'},back_b:{n:'蓝色后盖',e:'🟦'},
+ film:{n:'贴膜',e:'✨'},case:{n:'手机壳',e:'🛡️'},charger:{n:'充电器',e:'🔌'},box:{n:'装盒',e:'🎁'},seal:{n:'封箱',e:'🏷️'},
+ strap_o:{n:'橙色表带',e:'🟠'},strap_k:{n:'黑色表带',e:'⚫'},wscreen:{n:'表屏',e:'🕘',std:1},
+ chassis:{n:'底盘',e:'🛞',std:1},motor:{n:'电机',e:'⚙️',std:1},bin_s:{n:'标准尘盒',e:'🧺',std:1},bin_l:{n:'大尘盒',e:'🪣'},
+ sensor_s:{n:'标准传感器',e:'👁️',std:1},sensor_p:{n:'路径传感器',e:'🧭'},shell_w:{n:'白色外壳',e:'⚪'},shell_k:{n:'黑色外壳',e:'⚫'}
+};
+const LINES={
+ phone:{n:'手机',e:'📱',shelf:['board','bat_s','bat_l','cam_s','cam_n','screen','back_o','back_k','back_w','back_b','film','case','charger','box','seal'],
+  order:'手机顺序:主板 → 电池 → 摄像头 → 屏幕 → 后盖 → (贴膜 → 手机壳 → 充电器) → (装盒 → 封箱)',
+  cx:'📷 手机影像',ct:'用工程师的较真,把每一次按下快门都当回事。'},
+ band:{n:'手环',e:'⌚',shelf:['board','bat_s','bat_l','strap_o','strap_k','wscreen','box','seal'],
+  order:'手环顺序:主板 → 电池 → 表带 → 表屏 → (装盒 → 封箱)',
+  cx:'⌚ 小米手环',ct:'把每天的小目标,变成看得见的结果。'},
+ vac:{n:'扫地机器人',e:'🤖',shelf:['chassis','motor','bin_s','bin_l','sensor_s','sensor_p','shell_w','shell_k','box','seal'],
+  order:'机器人顺序:底盘 → 电机 → 尘盒 → 传感器 → 外壳 → (装盒 → 封箱)',
+  cx:'🤖 扫地机器人',ct:'家里的角落,它像主人一样主动盯着。'}
+};
+const VALUES=[
+ ['🎧','和用户交朋友','💬 小米社区','让用户把想法说出来,听见了才算朋友。'],
+ ['📊','工程师思维','📷 手机影像','较真每个细节,一次把事情做对。'],
+ ['🙋','主人翁精神','🤖 扫地机器人','没人管的小事,主动揽下来。'],
+ ['🤝','信任第一','📶 小米路由器','稳稳在线,让人放心。'],
+ ['💡','共创共识','🏠 米家互联','不同设备、不同同事,配合起来更顺。'],
+ ['🎯','结果导向','⌚ 小米手环','每天一个小目标,结果看得见。'],
+ ['💪','坚韧乐观','🚗 小米汽车','路再长也一步步往前,遇到难题不放弃。'],
+ ['🌱','持续成长','🔊 小爱同学','越用越懂你,一直在学习。']
+];
+$('vlist').innerHTML=VALUES.map((v,i)=>'<li>'+(i+1)+' '+v[0]+' <b>'+v[1]+'</b> / '+v[2]+':'+v[3]+'</li>').join('');
+const CMP=[
+ {say:'手机用一会儿就发烫,我都不敢拿了!',good:'先了解他平时怎么用,再帮他检测一下',bad:'这是正常现象,用一会儿就好。',why:'先听懂他遇到的使用场景,再动手帮忙检测,而不是直接下结论。'},
+ {say:'给爸妈买的手机,他们说用起来太复杂了。',good:'问问爸妈常用哪些功能,帮他们设置得更简单,再约时间教一教',bad:'说明书里都写了,让他们自己看。',why:'把用户当朋友,就会站在他家人的角度想办法,而不是把问题推回去。'},
+ {say:'我上次拿到的盒子封得松松垮垮,有点担心。',good:'先道歉,请他带来,当面检查并重新封好',bad:'那是运输的问题,和我们没关系。',why:'先接住他的担心,再把事情办妥,用户才会继续信任你。'},
+ {say:'我等了好久,也没人告诉我还要多久。',good:'先说声抱歉,告诉他大概还要多久,并把他的单子往前排',bad:'大家都在等,请您再等等。',why:'给出明确的信息和行动,比一句"请等等"更让人安心。'}
+];
+const UPS={
+ film:{n:'🤖 自动贴膜机',d:'贴膜步骤自动完成',cost:[120],max:1},
+ shelf:{n:'📦 零件架扩容',d:'备用零件更多,瑕疵件出现更少',cost:[100,160],max:2},
+ lounge:{n:'🛋 顾客休息区',d:'顾客耐心更长(每级 +15%)',cost:[80,120,160],max:3},
+ lamp:{n:'💡 品检灯',d:'瑕疵件更明显',cost:[90],max:1}
+};
+const DAYCFG=[null,
+ {len:75,goal:5,gap:10,maxQ:3,pat:48,rush:0,defGap:[13,18],cmp:[40],t:'第 1 天 · 初入产线',v:'🤝 信任第一 · 📊 工程师思维',tip:'看清顾客的话,一次装对;瑕疵件要用 🔍 品检挡住。今天订单配图示提示。'},
+ {len:82,goal:8,gap:8.5,maxQ:3,pat:42,rush:.14,defGap:[9,14],cmp:[26,56],t:'第 2 天 · 新产线上线',v:'🎧 和用户交朋友 · 💡 共创共识',tip:'读懂场景才能配对款式;忙不过来就 🙋 喊同事。图示提示只保留特殊款式(🌱 持续成长)。'},
+ {len:90,goal:10,gap:7,maxQ:4,pat:38,rush:.22,defGap:[7,11],cmp:[22,50],t:'第 3 天 · 全速冲刺',v:'🌱 持续成长 · 💪 坚韧乐观',tip:'今天不再有图示提示,靠你自己读懂顾客。顾客生气了,别放弃,再争取一次!'}
+];
+const MODES={manual:1,auto:1,clear:6,skip:25};
+let muted=false,quiet=false,animT=0;
+
+/* ---------- audio ---------- */
+let AC=null,master=null,musicG=null,sfxG=null,noiseBuf=null,nextT=0,stepI=0;
+const MEL=[[12,16,19,16,21,19,16,12],[9,12,16,12,14,12,9,null],[5,9,12,9,17,16,12,9],[7,11,14,11,19,17,14,11],
+ [12,19,16,19,21,19,16,19],[16,12,9,12,16,19,21,null],[17,16,12,9,12,16,17,21],[19,null,19,14,17,null,19,23]];
+const ROOT=[0,9,5,7,0,9,5,7];
+function initAudio(){
+ if(AC){if(AC.state==='suspended')AC.resume();return}
+ try{
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  master=AC.createGain();master.gain.value=muted?0:0.8;master.connect(AC.destination);
+  musicG=AC.createGain();musicG.gain.value=0.55;musicG.connect(master);
+  sfxG=AC.createGain();sfxG.gain.value=0.9;sfxG.connect(master);
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
+  const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  nextT=AC.currentTime+0.1;setInterval(sched,25);
+  if(AC.state==='suspended')AC.resume();
+ }catch(e){AC=null}
+}
+function tone(f,t,dur,type,vol,dest,f2){
+ const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+ if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.02);
+}
+function noise(t,dur,vol,dest,hp){
+ const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;
+ const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ s.connect(f);f.connect(g);g.connect(dest);s.start(t);s.stop(t+dur+0.02);
+}
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function bpmNow(){return 118+30*(G?G.tension:0)+6*(G?G.day-1:0)}
+function sched(){
+ if(!AC||AC.state!=='running')return;
+ if(nextT<AC.currentTime-0.5)nextT=AC.currentTime+0.05;
+ let n=0;
+ while(nextT<AC.currentTime+0.12&&n++<24){
+  const sd=60/bpmNow()/4,i=stepI%128,bar=Math.floor(i/16),pos=i%16,t=nextT;
+  if(pos%2===0){const m=MEL[bar][pos/2];if(m!==null)tone(mf(60+m),t,sd*1.7,'square',0.045,musicG)}
+  if(pos===0||pos===6||pos===8||pos===14)tone(mf(36+ROOT[bar]+(pos===6||pos===14?12:0)),t,sd*1.8,'triangle',0.16,musicG);
+  if(pos%4===0)tone(150,t,0.12,'sine',0.3,musicG,45);
+  if(pos===4||pos===12||(bar===7&&pos===14))noise(t,0.1,0.12,musicG,1500);
+  if(pos%2===1||(G&&G.tension>0.55))noise(t,0.03,0.05,musicG,7000);
+  nextT+=sd;stepI++;
+ }
+}
+function sfx(k,x){
+ if(!AC||quiet||AC.state!=='running')return;
+ const t=AC.currentTime+0.005,d=sfxG;
+ if(k==='click'){noise(t,0.03,0.25,d,2500);tone(380+(x||0)*55,t,0.07,'square',0.16,d,300+(x||0)*40)}
+ else if(k==='ding'){tone(1320,t,0.25,'sine',0.25,d);tone(1760,t+0.09,0.35,'sine',0.22,d)}
+ else if(k==='err'){noise(t,0.05,0.3,d,900);tone(150,t,0.28,'sawtooth',0.2,d,100)}
+ else if(k==='ret'){tone(440,t,0.2,'triangle',0.25,d,330);tone(300,t+0.2,0.3,'triangle',0.25,d,150)}
+ else if(k==='up'){[523,659,784,1047].forEach((f,i)=>tone(f,t+i*0.08,0.18,'square',0.12,d))}
+ else if(k==='qc'){noise(t,0.12,0.3,d,600);tone(900,t,0.12,'triangle',0.2,d,500)}
+ else if(k==='coin'){tone(1200,t,0.08,'triangle',0.2,d);tone(1700,t+0.07,0.14,'triangle',0.2,d)}
+ else if(k==='angry'){tone(220,t,0.2,'square',0.15,d,150)}
+ else if(k==='tap'){tone(700,t,0.04,'square',0.1,d)}
+}
+function setMute(m){muted=m;$('mute').textContent=m?'🔇':'🔊';if(master)master.gain.value=m?0:0.8}
+$('mute').addEventListener('click',ev=>{ev.stopPropagation();setMute(!muted)});
+document.addEventListener('click',initAudio);
+document.addEventListener('touchstart',initAudio,{passive:true});
+
+/* ---------- state ---------- */
+function mkDS(){return {deliv:0,res:0,ontime:0,zero:0,ret:0,lost:0,earn:0,qc:0,help:0,tasks:0,retry:0,cmpTotal:0,cmpGood:0,trust0:0,favor0:0,goalHit:false}}
+function mkG(){return {state:'title',mode:'manual',day:1,t:0,orders:[],sel:null,shelfBad:{},money:0,trust:100,favor:0,combo:0,
+ up:{film:0,shelf:0,lounge:0,lamp:0},lines:{phone:1,band:0,vac:0},codex:{},days:[],ds:mkDS(),helps:2,helper:null,task:null,tension:0,
+ qcCd:0,nextOrder:1,nextDef:15,nextTask:10,cmpTimes:[],cmp:null,seq:0,cmpIdx:0,toastUntil:0}}
+let G=mkG();
+let rO=mulberry32(1),rD=mulberry32(2),aiCd=0,particles=[],shelfLine=null;
+const curOrder=()=>G.orders.find(o=>o.id===G.sel)||null;
+const cfgNow=()=>DAYCFG[G.day];
+
+function goDay(n){
+ G.day=n;G.t=0;G.orders=[];G.sel=null;G.shelfBad={};G.helps=2;G.helper=null;G.task=null;G.qcCd=0;G.seq=0;G.cmpIdx=0;G.cmp=null;G.combo=0;
+ const c=DAYCFG[n];rO=mulberry32(SEED*10+n);rD=mulberry32(SEED*3+n*17);
+ G.nextOrder=1;G.nextDef=c.defGap[0]+rD()*4;G.nextTask=9+rD()*5;G.cmpTimes=c.cmp.slice();
+ if(n>=2)G.lines.band=1;if(n>=3)G.lines.vac=1;
+ G.ds=mkDS();G.ds.trust0=G.trust;G.ds.favor0=G.favor;G.tension=0;
+ showBanner();
+}
+function newGame(){G=mkG();goDay(1)}
+function showBanner(){
+ G.state='banner';const c=cfgNow();
+ let h='<h2>'+c.t+'</h2><div class="bv">'+c.v+'</div><p>'+c.tip+'</p><p class="sm">今日目标:出货 '+c.goal+' 单 🎯 · 营业 '+c.len+' 秒</p>';
+ if(G.day===2)h+='<p>🆕 <b>新产线解锁:⌚ 手环组装</b>(步骤不同,首次交付解锁图鉴卡)</p>';
+ if(G.day===3)h+='<p>🆕 <b>新产线解锁:🤖 扫地机器人组装</b>(步骤不同,首次交付解锁图鉴卡)</p>';
+ if(G.day===1)h+='<p class="sm">① 点订单卡选单 ② 按顾客的话依次点零件 ③ 点 📦 交付。顺序固定:主板→电池→摄像头→屏幕→后盖→(贴膜/手机壳/充电器)→(装盒→封箱)</p>';
+ showModal(h+'<button class="btn pri" data-act="begin">开始营业 ▶</button>');
+}
+function startPlay(){if(G.state!=='banner')return;hideModal();G.state='play';buildShelf('phone')}
+function showModal(h){const m=$('modal');m.innerHTML='<div class="mc">'+h+'</div>';m.style.display='flex'}
+function hideModal(){const m=$('modal');m.style.display='none';m.innerHTML=''}
+
+/* ---------- orders ---------- */
+const PF=[
+ {t:'夜景党,经常出差拍照',a:s=>{s.cam='cam_n';s.bat='bat_l'},from:1},
+ {t:'追剧党,手机从早用到晚',a:s=>{s.bat='bat_l'},from:1},
+ {t:'送给爸妈,怕他们摔着',a:s=>{s.case=1;s.film=1},from:2},
+ {t:'常年在外跑,最怕没电',a:s=>{s.charger=1},from:2},
+ {t:'爱惜屏幕,不想有划痕',a:s=>{s.film=1},from:2},
+ {t:'要送朋友当礼物,包装要体面',a:s=>{s.box=1;s.seal=1},from:3}];
+const PC=[['back_o','喜欢小米橙'],['back_k','想要低调沉稳的深色'],['back_w','喜欢干净简约的浅色'],['back_b','喜欢清爽的天空色']];
+function genOrder(){
+ const r=rO,d=G.day,pick=a=>a[Math.floor(r()*a.length)],first=G.seq===0;
+ let line='phone';
+ if(d===2){if(r()<.35)line='band'}else if(d===3){const x=r();line=x<.45?'phone':x<.75?'band':'vac'}
+ const av=pick(['👩','👨','🧑','👵','👴','🧒','👩‍💼','🧑‍🎓']);
+ const texts=[];let need;
+ if(line==='phone'){
+  const s={bat:'bat_s',cam:'cam_s'},pool=PF.filter(f=>f.from<=d);
+  let k=first?0:d===1?(r()<.5?1:0):d===2?1+(r()<.5?1:0):2+(r()<.5?1:0);
+  for(let i=0;i<k&&pool.length;i++){const f=pool.splice(Math.floor(r()*pool.length),1)[0];f.a(s);texts.push(f.t)}
+  const col=pick(PC);s.back=col[0];texts.push(col[1]);
+  need=['board',s.bat,s.cam,'screen',s.back];
+  if(s.film)need.push('film');if(s.case)need.push('case');if(s.charger)need.push('charger');if(s.box)need.push('box','seal');
+ }else if(line==='band'){
+  const s={bat:'bat_s'};const st=r()<.5;s.strap=st?'strap_o':'strap_k';texts.push(st?'跑步爱好者,喜欢活力的颜色':'上班通勤,低调就好');
+  if(r()<.5){texts.push('一周只想少充几次电');s.bat='bat_l'}
+  if(d>=3&&r()<.4){s.box=1;texts.push('送给同事当礼物,要包装好')}
+  need=['board',s.bat,s.strap,'wscreen'];if(s.box)need.push('box','seal');
+ }else{
+  const s={bin:'bin_s',sen:'sensor_s'};
+  if(r()<.5){s.bin='bin_l';texts.push('家里养了毛孩子,掉毛特别多')}
+  if(r()<.5){s.sen='sensor_p';texts.push('房间多家具多,想让它自己规划路线')}
+  if(r()<.3){s.box=1;texts.push('送给长辈,包装要体面')}
+  const w=r()<.5;s.shell=w?'shell_w':'shell_k';texts.push(w?'家里是白色装修':'喜欢深色,耐脏');
+  need=['chassis','motor',s.bin,s.sen,s.shell];if(s.box)need.push('box','seal');
+ }
+ const rush=!first&&r()<cfgNow().rush;
+ const pm=(cfgNow().pat+2.5*need.length)*(rush?0.55:1)*(1+0.15*G.up.lounge);
+ return {id:++G.seq,kind:'asm',line,need,built:[],desc:av+' '+texts.join(';'),av,rush,pat:pm,patMax:pm,angry:false,wasAngry:false,angryT:0,retried:false,err:false,
+  reward:Math.round((6*need.length+8+(line==='vac'?8:line==='band'?2:0))*(rush?1.6:1))};
+}
+function genComplaint(){
+ const i=(G.cmpIdx++ + Math.floor(rO()*4))%CMP.length;
+ return {id:++G.seq,kind:'cmp',sc:i,flip:rO()<.5,pat:30,patMax:30,built:[],need:[],av:'😤'};
+}
+function addOrder(o){G.orders.push(o);if(!G.sel&&o.kind==='asm')G.sel=o.id}
+function removeOrder(o){
+ G.orders=G.orders.filter(x=>x!==o);
+ if(G.sel===o.id){const n=G.orders.find(x=>x.kind==='asm');G.sel=n?n.id:null}
+}
+function loseOrder(o){
+ removeOrder(o);G.ds.lost++;G.ds.res++;G.trust=Math.max(0,G.trust-3);G.combo=0;
+ toast('😢 顾客等不及走了(信任 -3)');sfx('err');
+}
+function selectOrder(id){
+ if(G.state!=='play')return;const o=G.orders.find(x=>x.id===id);if(!o)return;
+ if(o.kind==='cmp'){openComplaint(o);return}
+ G.sel=id;sfx('tap');
+}
+function retry(o){
+ if(!o||!o.angry||o.retried)return;
+ o.angry=false;o.retried=true;o.pat=o.patMax*0.4;G.ds.retry++;
+ toast('💪 坚韧乐观:再争取一次,顾客愿意再等等!');sfx('up');flt('再争取!','#e53935');
+}
+
+/* ---------- actions ---------- */
+function toast(t){if(quiet)return;const e=$('toast');e.textContent=t;e.style.display='block';G.toastUntil=animT+2.4}
+function flt(t,c){if(quiet)return;const e=document.createElement('div');e.className='fl';e.textContent=t;e.style.color=c||'#ff6900';e.style.left=(25+Math.random()*45)+'%';$('bench').appendChild(e);setTimeout(()=>e.remove(),1100)}
+function shake(){if(quiet)return;const b=$('bench');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}
+function burst(n,col){if(quiet)return;for(let i=0;i<n;i++)particles.push({x:160+(Math.random()-.5)*50,y:105+(Math.random()-.5)*70,vx:(Math.random()-.5)*150,vy:-30-Math.random()*110,l:.55,c:col||'#ff9a3c'})}
+function tapPart(pid){
+ if(G.state!=='play')return;const o=curOrder();
+ if(!o){toast('先点上方订单卡选一单');sfx('err');return}
+ if(!LINES[o.line].shelf.includes(pid))return;
+ if(o.built.length>=o.need.length+2){toast('装满了,先「拆一步」或交付');sfx('err');return}
+ install(o,pid,false);
+}
+function install(o,pid,byHelper){
+ const idx=o.built.length,allOk=o.built.every(b=>b.ok),ok=allOk&&o.need[idx]===pid;
+ const bad=!byHelper&&!!G.shelfBad[pid];if(bad)delete G.shelfBad[pid];
+ o.built.push({id:pid,ok,bad,t0:animT});
+ if(ok){sfx('click',idx);burst(8)}
+ else{o.err=true;sfx('err');toast('咔!装错了,点「↩ 拆一步」撤回');shake()}
+ autoFilm(o);
+}
+function autoFilm(o){
+ if(!G.up.film)return;let did=false;
+ while(o.built.every(b=>b.ok)&&o.need[o.built.length]==='film'){o.built.push({id:'film',ok:true,bad:false,t0:animT});did=true}
+ if(did){sfx('click',6);toast('🤖 自动贴膜机:贴膜自动完成')}
+}
+function undoStep(){
+ if(G.state!=='play')return;const o=curOrder();
+ if(!o||!o.built.length){sfx('err');return}
+ o.built.pop();sfx('tap');
+}
+function isComplete(o){return o.built.length===o.need.length&&o.built.every((b,i)=>b.ok&&b.id===o.need[i])}
+function deliver(){
+ if(G.state!=='play')return;const o=curOrder();
+ if(!o){toast('先选一单');sfx('err');return}
+ if(!isComplete(o)){toast('这单还没装对哦,看看顾客的要求');sfx('err');shake();return}
+ const ds=G.ds,bad=o.built.some(b=>b.bad);removeOrder(o);ds.res++;
+ if(bad){
+  ds.ret++;G.trust=Math.max(0,G.trust-10);G.combo=0;sfx('ret');shake();
+  toast('📦 顾客退货!信任第一:不让有问题的产品流出去(米粉信任 -10)');flt('-10 信任','#e53935');return;
+ }
+ ds.deliv++;if(!o.wasAngry)ds.ontime++;
+ const zero=!o.err;let gain=o.reward+Math.round(o.reward*0.3*Math.max(0,o.pat)/o.patMax);
+ if(zero){G.combo++;ds.zero++;gain+=Math.round(o.reward*0.2)+Math.min(G.combo,8)*2}else G.combo=0;
+ G.trust=Math.min(100,G.trust+1);
+ if(o.retried){G.favor+=2;flt('+2 好感','#e91e63')}
+ G.money+=gain;ds.earn+=gain;G.tension=Math.max(0,G.tension-.1);
+ sfx('ding');burst(18,'#ffd54f');
+ flt('+'+gain+'💰','#ff6900');
+ if(zero)toast('✨ 零缺陷!工程师思维:一次装对'+(G.combo>1?' · 连击 ×'+G.combo:''));else toast('📦 已交付');
+ if(!G.codex[o.line]){G.codex[o.line]=1;popCard(o.line)}
+}
+function popCard(l){if(quiet)return;const e=document.createElement('div');e.className='fl';e.style.cssText='left:8%;right:8%;top:20%;background:#fff;border:2px solid #ff6900;border-radius:12px;padding:8px;font-size:13px;color:#3a2a1c;animation-duration:3.2s;text-align:center';
+ e.innerHTML='🎉 解锁「米家产品图鉴」<br><b>'+LINES[l].cx+'</b><br>'+LINES[l].ct;$('bench').appendChild(e);setTimeout(()=>e.remove(),3300);sfx('up')}
+function doQC(){
+ if(G.state!=='play'||G.qcCd>G.t)return;G.qcCd=G.t+0.7;
+ const ks=Object.keys(G.shelfBad);
+ if(!ks.length){toast('🔍 品检:这批零件没发现问题');sfx('tap');return}
+ ks.forEach(k=>delete G.shelfBad[k]);G.ds.qc+=ks.length;sfx('qc');
+ toast('🔍 品检:'+ks.map(k=>P[k].n).join('、')+' 有瑕疵,扔进废料箱 🗑');flt('🗑 +信任','#4caf50');
+}
+function callHelper(){
+ if(G.state!=='play')return;const o=curOrder();
+ if(!o){toast('先选一单');return}
+ if(G.helps<=0){toast('今天喊同事的次数用完了');sfx('err');return}
+ if(G.helper){toast('同事正在帮忙…');return}
+ if(o.built.length>=o.need.length||!o.built.every(b=>b.ok)){toast('这单现在不需要帮忙');return}
+ G.helps--;G.ds.help++;G.helper={id:o.id,left:3,at:G.t+0.4};toast('🙋 共创共识:同事小周来搭把手,自动装 3 步!');sfx('coin');
+}
+function collectTask(){
+ if(!G.task)return;G.task=null;G.money+=3;G.ds.earn+=3;G.ds.tasks++;sfx('coin');
+ flt('+3💰','#4caf50');toast('🙋 主人翁精神:顺手把没人管的小事做了');
+}
+function spawnDefect(){
+ if(Object.keys(G.shelfBad).length>=2)return;const o=curOrder();let pid;
+ const shelf=LINES[o?o.line:'phone'].shelf;
+ if(o&&rD()<.65&&o.built.every(b=>b.ok)&&o.need[o.built.length])pid=o.need[o.built.length];
+ else pid=shelf[Math.floor(rD()*shelf.length)];
+ G.shelfBad[pid]=G.t+10;
+}
+/* complaint */
+function openComplaint(o){
+ if(G.state!=='play')return;G.state='cmp';G.cmp={o,stage:0};
+ showModal('<h2>😤 投诉顾客</h2><p>顾客看起来很不高兴……先别急着解释,<b>倾听</b>他说什么。</p><button class="btn pri" data-act="listen">👂 倾听</button><p class="sm" style="text-align:center">内容为演示虚构</p>');
+}
+function cmpOpts(){const s=CMP[G.cmp.o.sc];const a=[{t:s.good,g:1},{t:s.bad,g:0}];if(G.cmp.o.flip)a.reverse();return a}
+function cmpListen(){
+ if(G.state!=='cmp'||G.cmp.stage!==0)return;G.cmp.stage=1;const s=CMP[G.cmp.o.sc],op=cmpOpts();
+ showModal('<h2>😤 他说</h2><p style="font-size:15px">“'+s.say+'”</p><p class="sm">选一种回应:</p>'+
+  op.map((x,i)=>'<button class="opt" data-act="pick" data-v="'+i+'"><b>'+'AB'[i]+'</b> '+x.t+'</button>').join('')+'<p class="sm" style="text-align:center">内容为演示虚构</p>');
+}
+function cmpChoose(i){
+ if(G.state!=='cmp'||G.cmp.stage!==1)return;G.cmp.stage=2;const s=CMP[G.cmp.o.sc],op=cmpOpts(),g=op[i].g,ds=G.ds;ds.cmpTotal++;
+ let r;
+ if(g){ds.cmpGood++;G.favor+=8;G.money+=15;ds.earn+=15;sfx('up');r='✅ 他的气消了,成了<b>回头客</b>!米粉好感 +8,奖励 +15💰'}
+ else{G.favor=Math.max(0,G.favor-3);sfx('err');r='😕 顾客没被说服,下次也许不会再来。米粉好感 -3'}
+ const goodIdx=op.findIndex(x=>x.g);
+ showModal('<h2>处理结果</h2><p>'+r+'</p><p>更好的回法:<b>'+'AB'[goodIdx]+'</b> '+s.good+'</p><p>🎧 <b>和用户交朋友</b>:'+s.why+'</p><p class="sm">内容为演示虚构</p><button class="btn pri" data-act="cmpdone">继续营业 ▶</button>');
+}
+function cmpDone(){if(G.state!=='cmp')return;removeOrder(G.cmp.o);G.cmp=null;G.state='play';hideModal()}
+
+/* ---------- tick ---------- */
+function tick(dt){
+ const cfg=cfgNow(),ds=G.ds;G.t+=dt;
+ if(G.t>=G.nextOrder&&G.orders.length<cfg.maxQ){addOrder(genOrder());G.nextOrder=G.t+cfg.gap*(0.85+0.3*rD())}
+ if(G.cmpTimes.length&&G.t>=G.cmpTimes[0]&&G.orders.length<cfg.maxQ){G.cmpTimes.shift();addOrder(genComplaint())}
+ for(const o of G.orders.slice()){
+  if(o.kind==='cmp'){o.pat-=dt;if(o.pat<=0){removeOrder(o);G.favor=Math.max(0,G.favor-3);toast('😤 投诉顾客没人理,走了(好感 -3)')}continue}
+  if(!o.angry){o.pat-=dt;if(o.pat<=0){o.pat=0;o.angry=true;o.wasAngry=true;o.angryT=5;sfx('angry');toast('😠 顾客生气了!点订单卡「再争取一次」')}}
+  else{o.angryT-=dt;if(o.angryT<=0)loseOrder(o)}
+ }
+ if(G.helper&&G.t>=G.helper.at){
+  const o=G.orders.find(x=>x.id===G.helper.id);
+  if(!o||o.built.length>=o.need.length||!o.built.every(b=>b.ok))G.helper=null;
+  else{install(o,o.need[o.built.length],true);G.helper.left--;G.helper.at=G.t+0.55;if(G.helper.left<=0)G.helper=null}
+ }
+ for(const k of Object.keys(G.shelfBad))if(G.t>G.shelfBad[k])delete G.shelfBad[k];
+ if(G.t>=G.nextDef){spawnDefect();G.nextDef=G.t+(cfg.defGap[0]+rD()*(cfg.defGap[1]-cfg.defGap[0]))*(1+0.25*G.up.shelf)}
+ if(G.task&&G.t>G.task.exp)G.task=null;
+ else if(!G.task&&G.t>=G.nextTask){G.task={exp:G.t+7,x:8+rD()*70,y:8+rD()*60,e:rD()<.5?'🔩':'📋'};G.nextTask=G.t+12+rD()*8}
+ let tn=0;for(const o of G.orders)if(o.kind==='asm')tn=Math.max(tn,o.angry?1:1-o.pat/o.patMax);
+ G.tension+=((tn*0.7+G.t/cfg.len*0.3)-G.tension)*Math.min(1,dt*0.8);
+ if(G.t>=cfg.len)endDay();
+}
+function endDay(){
+ const cfg=cfgNow(),ds=G.ds;G.state='sum';G.helper=null;G.task=null;G.cmp=null;
+ ds.goalHit=ds.deliv>=cfg.goal;if(ds.goalHit){G.money+=40;ds.earn+=40}
+ G.days.push(ds);if(G.mode==='skip'){G.mode='manual'}
+ renderSum();
+}
+function rate(ds){return ds.res?Math.round(ds.ontime/ds.res*100)+'%':'—'}
+function renderSum(){
+ const cfg=cfgNow(),ds=G.ds,last=G.day>=3;
+ let h='<h2>第 '+G.day+' 天 日结算</h2>';
+ h+=ds.goalHit?'<p style="text-align:center">🎯 达成出货目标!奖励 +40💰</p>':'<p style="text-align:center">今天出货 '+ds.deliv+'/'+cfg.goal+',没关系,每一单都算数 💪 <b>坚韧乐观</b>:明天继续!</p>';
+ h+='<table><tr><td>出货数 / 目标</td><td>'+ds.deliv+' / '+cfg.goal+'</td></tr><tr><td>准时率</td><td>'+rate(ds)+'</td></tr><tr><td>零缺陷次数</td><td>'+ds.zero+'</td></tr><tr><td>退货次数</td><td>'+ds.ret+'</td></tr>'+
+  '<tr><td>米粉信任</td><td>'+G.trust+'('+(G.trust-ds.trust0>=0?'+':'')+(G.trust-ds.trust0)+')</td></tr><tr><td>米粉好感</td><td>'+G.favor+'(+'+(G.favor-ds.favor0)+')</td></tr>'+
+  '<tr><td>今日收入</td><td>'+ds.earn+' 💰</td></tr><tr><td>品检拦下 / 小任务 / 同事帮忙</td><td>'+ds.qc+' / '+ds.tasks+' / '+ds.help+'</td></tr></table>';
+ h+='<div class="cdx">'+Object.keys(LINES).map(l=>'<div class="'+(G.codex[l]?'':'lk')+'">'+(G.codex[l]?LINES[l].cx+'<br>'+LINES[l].ct:'🔒 图鉴卡<br>完成一单解锁')+'</div>').join('')+'</div>';
+ if(last)h+='<button class="btn pri" data-act="final">查看总结算 🏆</button>';
+ else{
+  h+='<p style="margin-top:8px"><b>🌱 持续成长:升级产线</b>(现有 '+G.money+' 💰)</p>';
+  for(const k of Object.keys(UPS)){
+   const u=UPS[k],lv=G.up[k],mx=lv>=u.max,c=u.cost[lv];
+   h+='<div class="shop"><span>'+u.n+' Lv'+lv+'/'+u.max+'<br><span class="sm">'+u.d+'</span></span><button data-act="buy" data-v="'+k+'" '+(mx||G.money<c?'disabled':'')+'>'+(mx?'已满级':c+' 💰')+'</button></div>';
+  }
+  h+='<button class="btn pri" data-act="next">下一天 ▶</button>';
+ }
+ showModal(h);
+}
+function buyUp(k){
+ const u=UPS[k];if(!u)return;const lv=G.up[k];if(lv>=u.max||G.money<u.cost[lv])return;
+ G.money-=u.cost[lv];G.up[k]++;sfx('up');if(G.state==='sum')renderSum();
+}
+function nextDay(){if(G.state!=='sum'||G.day>=3)return;goDay(G.day+1)}
+function aiBuy(){
+ for(const k of ['film','lounge','shelf','lamp','lounge','shelf','lounge'])buyUp(k);
+}
+
+/* ---------- AI / demo ---------- */
+function aiRun(dt){
+ if(G.mode==='manual')return;
+ aiCd-=dt;if(aiCd>0)return;
+ const full=G.mode!=='auto';
+ if(G.state==='banner'){if(full){startPlay();aiCd=0.5}return}
+ if(G.state==='sum'){if(full){aiBuy();if(G.day>=3)endGame();else nextDay();aiCd=1}return}
+ if(G.state==='cmp'){
+  aiCd=0.5;const st=G.cmp.stage;
+  if(st===0)cmpListen();else if(st===1)cmpChoose(cmpOpts().findIndex(x=>x.g));else cmpDone();return;
+ }
+ if(G.state!=='play')return;
+ aiCd=0.26;
+ if(G.task){collectTask();return}
+ const ang=G.orders.find(o=>o.kind==='asm'&&o.angry&&!o.retried);if(ang){retry(ang);return}
+ let o=curOrder();
+ const cmp=G.orders.find(x=>x.kind==='cmp');
+ if(cmp&&(!o||o.built.length===0)){openComplaint(cmp);return}
+ if(!o){
+  const c=G.orders.filter(x=>x.kind==='asm');if(!c.length)return;
+  c.sort((a,b)=>a.pat/a.patMax-b.pat/b.patMax);selectOrder(c[0].id);return;
+ }
+ if(G.helper)return;
+ if(G.helps>0&&G.orders.length>=3&&o.need.length-o.built.length>=5&&o.built.every(b=>b.ok)){callHelper();return}
+ if(o.built.some(b=>!b.ok)){undoStep();return}
+ if(o.built.length>=o.need.length){deliver();return}
+ const nx=o.need[o.built.length];
+ if(G.shelfBad[nx]){doQC();return}
+ tapPart(nx);
+}
+function step(sim){
+ let r=sim;
+ while(r>1e-6){
+  const d=Math.min(r,0.1);r-=d;
+  if(G.state==='play')tick(d);
+  aiRun(d);
+  if(G.state==='final')break;
+ }
+}
+function setMode(m){
+ if(G.state==='title'||G.state==='final'){newGame()}
+ G.mode=m;
+ if(m==='clear'&&G.state==='banner'){startPlay()}
+ if((m==='skip'||m==='auto')&&G.state==='banner')startPlay();
+ if(m==='skip'&&G.state==='sum'){nextDay();startPlay()}
+ $('dstat').textContent='当前:'+({manual:'手动',auto:'🤖 自动装配中',clear:'🏁 自动通关中(加速)',skip:'⏩ 跳过今天中(加速)'}[m]);
+}
+function instantResult(){
+ quiet=true;hideModal();
+ if(G.state==='title'||G.state==='final')newGame();
+ G.mode='clear';let g=0;
+ while(g++<60000&&G.state!=='final')step(0.1);
+ quiet=false;if(G.state!=='final')endGame();
+ G.mode='manual';
+}
+function stopDemo(){G.mode='manual';$('dstat').textContent='当前:手动'}
+
+/* ---------- final ---------- */
+function totals(){
+ const t={deliv:0,res:0,ontime:0,zero:0,ret:0,lost:0,earn:0,qc:0,help:0,tasks:0,retry:0,cmpTotal:0,cmpGood:0};
+ for(const d of G.days)for(const k in t)t[k]+=d[k];
+ return t;
+}
+function calcTitle(t){
+ const r=t.res?t.ontime/t.res:0;
+ if(t.zero>=8&&t.ret<=1)return ['零缺陷大师','🏅','每一单都装得干净利落,工程师思维拉满。'];
+ if(G.favor>=16)return ['米粉知心人','💛','听得懂顾客的话,把投诉变成了回头客。'];
+ if(t.deliv>=15&&r>=0.7)return ['金牌装配工','🥇','出货又多又准时,结果导向。'];
+ return ['装配新星','🌟','每天都在进步,下一次会更好。'];
+}
+function endGame(){
+ G.state='final';G.mode='manual';G.helper=null;G.task=null;
+ const t=totals(),ti=calcTitle(t),upn=G.up.film+G.up.shelf+G.up.lounge+G.up.lamp,cx=Object.keys(G.codex).length;
+ const st=[
+  t.cmpTotal?'投诉转回头客 '+t.cmpGood+'/'+t.cmpTotal+',好感 '+G.favor:'好感 '+G.favor,
+  '零缺陷 '+t.zero+' 次','顺手处理小任务 '+t.tasks+' 件','品检拦下 '+t.qc+' 个,退货 '+t.ret+' 次,信任 '+G.trust,
+  '喊同事帮忙 '+t.help+' 次','出货 '+t.deliv+' 单,准时率 '+(t.res?Math.round(t.ontime/t.res*100):0)+'%','再争取 '+t.retry+' 次','升级 '+upn+' 项,图鉴 '+cx+'/3'];
+ let h='<h2>🏆 总结算</h2><div class="bv" style="font-size:20px">'+ti[1]+' 称号:'+ti[0]+'</div><p style="text-align:center">'+ti[2]+'</p>';
+ h+='<table><tr><td>总出货</td><td>'+t.deliv+' 单</td></tr><tr><td>总收入</td><td>'+t.earn+' 💰</td></tr><tr><td>零缺陷 / 退货</td><td>'+t.zero+' / '+t.ret+'</td></tr><tr><td>米粉信任 / 好感</td><td>'+G.trust+' / '+G.favor+'</td></tr></table>';
+ h+='<p style="margin-top:8px"><b>你体验到的 8 条价值观</b>(演示)</p><ul style="padding-left:18px;margin:4px 0;font-size:12px">'+VALUES.map((v,i)=>'<li>'+v[0]+' '+v[1]+' / '+v[2]+':'+st[i]+'</li>').join('')+'</ul>';
+ h+='<canvas id="pcv" width="540" height="800" style="width:200px;display:block;margin:6px auto;border-radius:8px"></canvas>';
+ h+='<button class="btn pri" data-act="poster">⬇ 下载战报海报 PNG</button><button class="btn" data-act="again">再玩一次</button>';
+ showModal(h);drawPoster($('pcv'),t,ti);
+}
+function drawPoster(cv,t,ti){
+ const c=cv.getContext('2d'),g=c.createLinearGradient(0,0,0,800);
+ g.addColorStop(0,'#ff6900');g.addColorStop(.6,'#ff9a3c');g.addColorStop(1,'#ffc98a');c.fillStyle=g;c.fillRect(0,0,540,800);
+ c.textAlign='center';c.fillStyle='#fff';c.font='bold 44px -apple-system,"PingFang SC",sans-serif';c.fillText('手机组装传奇',270,90);
+ c.font='20px -apple-system,"PingFang SC",sans-serif';c.fillText('我的 3 天战报 · '+SEED,270,126);
+ rr(c,30,160,480,590,24);c.fillStyle='#fffaf3';c.fill();
+ c.font='80px sans-serif';c.fillStyle='#000';c.fillText(ti[1],270,262);
+ c.fillStyle='#ff6900';c.font='bold 46px -apple-system,"PingFang SC",sans-serif';c.fillText(ti[0],270,324);
+ c.fillStyle='#8a6a50';c.font='18px -apple-system,"PingFang SC",sans-serif';c.fillText(ti[2],270,358);
+ const rows=[['总出货',t.deliv+' 单'],['准时率',(t.res?Math.round(t.ontime/t.res*100):0)+'%'],['零缺陷',t.zero+' 次'],['退货',t.ret+' 次'],['米粉信任',G.trust],['米粉好感',G.favor],['总收入',t.earn+' 💰']];
+ c.font='24px -apple-system,"PingFang SC",sans-serif';
+ rows.forEach((r,i)=>{const y=410+i*42;c.textAlign='left';c.fillStyle='#3a2a1c';c.fillText(r[0],80,y);c.textAlign='right';c.fillStyle='#ff6900';c.font='bold 26px -apple-system,sans-serif';c.fillText(String(r[1]),460,y);c.font='24px -apple-system,"PingFang SC",sans-serif'});
+ c.textAlign='center';c.font='28px sans-serif';c.fillText(VALUES.map(v=>v[0]).join(' '),270,730);
+ c.fillStyle='#fff';c.font='16px -apple-system,"PingFang SC",sans-serif';c.fillText('内部活动演示 · 数据为游戏内演示数据',270,780);
+}
+function dlPoster(){
+ const cv=$('pcv');if(!cv)return;const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download='手机组装传奇战报.png';document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ---------- drawing ---------- */
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+const BC={back_o:'#ff6900',back_k:'#2a2a2e',back_w:'#f2f2f0',back_b:'#3d8bff',strap_o:'#ff7a1a',strap_k:'#2b2b30',shell_w:'#f4f4f2',shell_k:'#2d2d33'};
+function circ(c,x,y,r,f){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill()}
+function camDraw(c,cx,cy,night){
+ circ(c,cx,cy,night?17:14,'#1c1c20');c.strokeStyle=night?'#9b7bff':'#808088';c.lineWidth=2.5;c.stroke();
+ circ(c,cx,cy,night?10:7,'#34456b');circ(c,cx-2,cy-2,2,'#9ec0ff');
+ if(night){c.fillStyle='#ffe27a';c.font='11px sans-serif';c.textAlign='center';c.fillText('★',cx+14,cy-12)}
+}
+function dot(c,x,y,b){if(b)circ(c,x,y,3,'#e53935')}
+function phoneLayer(c,b,all){
+ const x0=110,y0=20,w=100,h=170,id=b.id,cam=all.find(q=>q.id==='cam_s'||q.id==='cam_n');
+ if(id==='board'){
+  rr(c,x0+6,y0+6,w-12,h-12,10);c.fillStyle='#2e7d4f';c.fill();c.strokeStyle='#7fe0a6';c.lineWidth=1.2;
+  for(let i=0;i<6;i++){c.beginPath();c.moveTo(x0+12,y0+60+i*16);c.lineTo(x0+40,y0+60+i*16);c.lineTo(x0+50,y0+72+i*16);c.stroke()}
+  c.fillStyle='#173d29';c.fillRect(x0+54,y0+64,30,28);c.fillRect(x0+18,y0+22,22,22);c.fillStyle='#d9b24a';
+  for(let i=0;i<4;i++){c.fillRect(x0+52,y0+68+i*6,2,3);c.fillRect(x0+84,y0+68+i*6,2,3)}
+  dot(c,x0+14,y0+14,b.bad);
+ }else if(id==='bat_s'||id==='bat_l'){
+  const L=id==='bat_l';rr(c,x0+14,y0+(L?66:80),w-28,L?86:62,6);c.fillStyle=L?'#4a90e2':'#8d99a6';c.fill();
+  c.fillStyle='#fff';c.font='bold 20px sans-serif';c.textAlign='center';c.fillText('⚡',x0+w/2,y0+(L?116:118));dot(c,x0+20,y0+(L?72:86),b.bad);
+ }else if(id==='cam_s'||id==='cam_n'){camDraw(c,x0+30,y0+36,id==='cam_n');dot(c,x0+48,y0+22,b.bad)}
+ else if(id==='screen'){
+  rr(c,x0,y0,w,h,14);c.fillStyle='#16161a';c.fill();rr(c,x0+5,y0+8,w-10,h-16,8);const g=c.createLinearGradient(0,y0,0,y0+h);g.addColorStop(0,'#ff9a3c');g.addColorStop(1,'#ff5a00');c.fillStyle=g;c.fill();
+  c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('9:41',x0+w/2,y0+62);c.fillStyle='rgba(255,255,255,.2)';c.fillRect(x0+8,y0+80,w-16,10);c.fillRect(x0+8,y0+96,w-30,10);dot(c,x0+10,y0+12,b.bad);
+ }else if(id.startsWith('back_')){
+  rr(c,x0,y0,w,h,14);c.fillStyle=BC[id];c.fill();c.strokeStyle='rgba(0,0,0,.2)';c.lineWidth=2;c.stroke();
+  rr(c,x0+10,y0+12,44,44,10);c.fillStyle='rgba(0,0,0,.18)';c.fill();
+  if(cam)camDraw(c,x0+30,y0+36,cam.id==='cam_n');dot(c,x0+w-12,y0+h-12,b.bad);
+ }else if(id==='film'){
+  rr(c,x0,y0,w,h,14);c.fillStyle='rgba(190,235,255,.28)';c.fill();c.strokeStyle='#bfeaff';c.lineWidth=2;c.stroke();
+  c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=5;c.beginPath();c.moveTo(x0+20,y0+h-10);c.lineTo(x0+w-10,y0+30);c.stroke();dot(c,x0+8,y0+h-8,b.bad);
+ }else if(id==='case'){
+  rr(c,x0-5,y0-5,w+10,h+10,18);c.strokeStyle='#4b3a2b';c.lineWidth=9;c.stroke();circ(c,x0+w-4,y0+h-4,4,'#7a5a3a');dot(c,x0-3,y0+h/2,b.bad);
+ }else if(id==='charger'){
+  c.fillStyle='#fff';rr(c,x0+w+10,y0+110,32,32,6);c.fill();c.strokeStyle='#bbb';c.lineWidth=1.5;c.stroke();c.fillStyle='#999';c.fillRect(x0+w+18,y0+104,4,7);c.fillRect(x0+w+30,y0+104,4,7);
+  c.strokeStyle='#555';c.lineWidth=3;c.beginPath();c.moveTo(x0+w+10,y0+130);c.quadraticCurveTo(x0+w-6,y0+150,x0+w-14,y0+h-4);c.stroke();dot(c,x0+w+36,y0+114,b.bad);
+ }
+}
+function bandLayer(c,b,all){
+ const id=b.id;
+ if(id==='board'){rr(c,128,60,64,90,10);c.fillStyle='#2e7d4f';c.fill();c.fillStyle='#173d29';c.fillRect(138,72,22,22);c.fillRect(150,110,30,24);c.strokeStyle='#7fe0a6';c.lineWidth=1.2;c.beginPath();c.moveTo(136,102);c.lineTo(180,102);c.stroke();dot(c,134,66,b.bad)}
+ else if(id.startsWith('bat_')){const L=id==='bat_l';rr(c,136,L?70:84,48,L?72:50,6);c.fillStyle=L?'#4a90e2':'#8d99a6';c.fill();c.fillStyle='#fff';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText('⚡',160,L?112:116);dot(c,140,L?74:88,b.bad)}
+ else if(id.startsWith('strap_')){c.fillStyle=BC[id];rr(c,136,4,48,62,10);c.fill();rr(c,136,144,48,62,10);c.fill();c.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<3;i++){circ(c,160,170+i*11,2.5,'rgba(255,255,255,.45)')}dot(c,142,10,b.bad)}
+ else if(id==='wscreen'){rr(c,124,54,72,102,14);c.fillStyle='#16161a';c.fill();rr(c,129,62,62,86,9);c.fillStyle='#1d2b3a';c.fill();c.fillStyle='#ff9a3c';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText('12:30',160,98);
+  c.strokeStyle='#5ee08a';c.lineWidth=4;c.beginPath();c.arc(160,125,10,0,5);c.stroke();dot(c,128,58,b.bad)}
+}
+function vacLayer(c,b,all){
+ const id=b.id,cx=160,cy=108;
+ if(id==='chassis'){circ(c,cx,cy,72,'#9aa5b1');c.fillStyle='#333';rr(c,cx-82,cy-18,14,36,5);c.fill();rr(c,cx+68,cy-18,14,36,5);c.fill();circ(c,cx,cy,60,'#b8c2cc');dot(c,cx-52,cy-40,b.bad)}
+ else if(id==='motor'){circ(c,cx,cy+18,24,'#607d8b');c.strokeStyle='#37474f';c.lineWidth=4;for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(cx+Math.cos(a)*24,cy+18+Math.sin(a)*24);c.lineTo(cx+Math.cos(a)*30,cy+18+Math.sin(a)*30);c.stroke()}circ(c,cx,cy+18,8,'#cfd8dc');dot(c,cx-16,cy+6,b.bad)}
+ else if(id.startsWith('bin_')){const L=id==='bin_l';rr(c,cx-30,cy+(L?36:42),60,L?42:30,6);c.fillStyle=L?'#7cb342':'#8bc34a';c.fill();c.strokeStyle='#558b2f';c.lineWidth=2;c.stroke();dot(c,cx-24,cy+(L?42:48),b.bad)}
+ else if(id.startsWith('sensor_')){if(id==='sensor_p'){circ(c,cx,cy-30,18,'#263238');circ(c,cx,cy-30,9,'#ff5252');circ(c,cx-3,cy-33,3,'#fff')}else{circ(c,cx,cy-46,11,'#263238');circ(c,cx,cy-46,5,'#78909c')}dot(c,cx+16,cy-52,b.bad)}
+ else if(id.startsWith('shell_')){c.globalAlpha=.9;circ(c,cx,cy,66,BC[id]);c.globalAlpha=1;c.strokeStyle='rgba(0,0,0,.2)';c.lineWidth=2;c.beginPath();c.arc(cx,cy,66,0,7);c.stroke();
+  const s=all.find(q=>q.id.startsWith('sensor_'));if(s){if(s.id==='sensor_p'){circ(c,cx,cy-30,18,'#263238');circ(c,cx,cy-30,9,'#ff5252')}else{circ(c,cx,cy-46,11,'#263238');circ(c,cx,cy-46,5,'#78909c')}}
+  circ(c,cx,cy+22,9,'rgba(0,0,0,.15)');dot(c,cx+40,cy+40,b.bad)}
+}
+function withAnim(c,b,fn){
+ const a=animT-b.t0;c.save();
+ if(a<0.45){const k=a/0.45,s=1+0.16*Math.sin(k*Math.PI),dy=a<0.18?-26*(1-a/0.18):0;c.translate(160,105+dy);c.scale(s,s);c.translate(-160,-105);c.globalAlpha=Math.min(1,a/0.08+0.2)}
+ fn();c.restore();
+}
+function drawBox(c,seal){
+ if(!seal){
+  c.fillStyle='#d9923f';c.fillRect(96,116,128,80);c.fillStyle='#c27d2d';c.fillRect(96,116,128,10);
+  c.fillStyle='#e8a955';c.beginPath();c.moveTo(96,116);c.lineTo(88,100);c.lineTo(112,104);c.lineTo(112,116);c.fill();c.beginPath();c.moveTo(224,116);c.lineTo(232,100);c.lineTo(208,104);c.lineTo(208,116);c.fill();
+  c.fillStyle='#fff';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('小心轻放',160,166);
+ }else{
+  c.fillStyle='#d9923f';c.fillRect(92,76,136,120);c.fillStyle='#c27d2d';c.fillRect(92,76,136,12);c.fillStyle='#f6e3b4';c.fillRect(150,76,20,120);
+  c.fillStyle='#fff';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('小心轻放 ⬆',118,170);c.fillText('✔ 已封箱',202,150);
+ }
+}
+function renderBench(){
+ const cv=$('cv'),c=cv.getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,320,210);
+ const g=c.createLinearGradient(0,0,0,210);g.addColorStop(0,'#fbe3c4');g.addColorStop(1,'#f0c999');c.fillStyle=g;c.fillRect(0,0,320,210);
+ c.strokeStyle='rgba(120,80,40,.08)';c.lineWidth=1;for(let i=0;i<320;i+=20){c.beginPath();c.moveTo(i,0);c.lineTo(i,210);c.stroke()}
+ const o=curOrder();
+ if(!o){c.fillStyle='#8a6a50';c.font='14px sans-serif';c.textAlign='center';c.fillText('👆 点上方订单卡,开始装配',160,108)}
+ else{
+  const goods=o.built.filter(b=>b.ok),hasBox=goods.some(b=>b.id==='box'),hasSeal=goods.some(b=>b.id==='seal');
+  const fn=o.line==='phone'?phoneLayer:o.line==='band'?bandLayer:vacLayer;
+  const inner=goods.filter(b=>b.id!=='box'&&b.id!=='seal');
+  if(!hasSeal){
+   c.save();if(hasBox){c.translate(160,88);c.scale(.6,.6);c.translate(-160,-105)}
+   inner.forEach(b=>withAnim(c,b,()=>fn(c,b,inner)));c.restore();
+  }
+  goods.filter(b=>b.id==='box'||b.id==='seal').forEach(b=>{if(b.id==='box'&&hasSeal)return;withAnim(c,b,()=>drawBox(c,b.id==='seal'))});
+  c.textAlign='left';c.fillStyle='#8a6a50';c.font='12px sans-serif';c.fillText(LINES[o.line].e+' 装配 '+goods.length+'/'+o.need.length,8,16);
+  const wr=o.built.filter(b=>!b.ok);
+  wr.forEach((b,i)=>{c.fillStyle='#e53935';c.font='bold 12px sans-serif';c.textAlign='right';c.fillText('✖ 装错:'+P[b.id].n,312,18+i*16)});
+ }
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.l-=1/60;if(p.l<=0){particles.splice(i,1);continue}
+  p.x+=p.vx/60;p.y+=p.vy/60;p.vy+=260/60;c.globalAlpha=Math.min(1,p.l*2.5);circ(c,p.x,p.y,3,p.c);c.globalAlpha=1}
+}
+
+/* ---------- render ---------- */
+let lastSig='',lastHud='',lastTs=null;
+function buildShelf(line){
+ shelfLine=line;$('shelfHint').textContent=LINES[line].order;
+ $('shelf').innerHTML=LINES[line].shelf.map(id=>'<button class="part" data-p="'+id+'"><i class="dfx">⚠</i><span class="pe">'+P[id].e+'</span><span class="pn">'+P[id].n+'</span></button>').join('');
+}
+function hintIcons(o){
+ if(o.kind!=='asm')return '';const lv=G.day;
+ if(lv>=3)return '<span style="font-size:10px;color:#aaa">自己读懂需求 🌱</span>';
+ return o.need.filter(id=>lv===1||!P[id].std).map(id=>P[id].e).join('');
+}
+function cardsHtml(){
+ return G.orders.map(o=>{
+  if(o.kind==='cmp')return '<div class="card cmp" data-id="'+o.id+'"><div class="ch"><span>😤</span><span class="tg">投诉</span></div><div class="dsc">投诉顾客,点我先「倾听」</div><div class="ic"></div><div class="pbar"><i></i></div></div>';
+  return '<div class="card'+(o.id===G.sel?' sel':'')+(o.rush?' rush':'')+(o.angry?' angry':'')+'" data-id="'+o.id+'"><div class="ch"><span>'+o.av+'</span>'+(o.rush?'<span class="tg">🔥急 ×1.6</span>':'')+'<span class="tg" style="color:#ff6900">'+LINES[o.line].e+'</span></div>'+
+   '<div class="dsc">'+o.desc.slice(o.av.length+1)+'</div><div class="ic">'+hintIcons(o)+'</div><div class="pgs">'+'●'.repeat(o.built.length)+'○'.repeat(Math.max(0,o.need.length-o.built.length))+'</div><div class="pbar"><i></i></div>'+
+   (o.angry&&!o.retried?'<button class="retry" data-retry="1">💪 再争取一次</button>':'')+'</div>';
+ }).join('');
+}
+function render(){
+ const c=cfgNow(),ds=G.ds;
+ const hud='第 <b>'+G.day+'</b> 天 · ⏱ <b>'+Math.max(0,Math.ceil(c.len-G.t))+'</b>s · 🎯 <b>'+ds.deliv+'/'+c.goal+'</b> · 💰 <b>'+G.money+'</b><br>💚 米粉信任 <b>'+G.trust+'</b> · 😊 好感 <b>'+G.favor+'</b> · 🔥 连击 <b>'+G.combo+'</b> · 🙋 同事 <b>'+G.helps+'</b>';
+ if(hud!==lastHud){$('hud').innerHTML=hud;lastHud=hud}
+ $('tb').style.width=Math.min(100,G.t/c.len*100)+'%';
+ const sig=G.orders.map(o=>o.id+':'+(o.id===G.sel?1:0)+(o.angry?1:0)+o.built.length+(o.retried?1:0)).join('|')+'/'+G.day;
+ if(sig!==lastSig){lastSig=sig;$('orders').innerHTML=cardsHtml()}
+ const ch=$('orders').children;
+ for(let i=0;i<ch.length&&i<G.orders.length;i++){const o=G.orders[i],f=ch[i].querySelector('.pbar i');if(!f)continue;const p=Math.max(0,o.pat/o.patMax);f.style.width=p*100+'%';f.className=p<.25?'l':p<.55?'m':''}
+ const o=curOrder(),line=o?o.line:(shelfLine||'phone');
+ if(line!==shelfLine)buildShelf(line);
+ const bs=$('shelf').children;
+ for(let i=0;i<bs.length;i++)bs[i].classList.toggle('bad',!!G.shelfBad[bs[i].dataset.p]);
+ $('shelf').parentNode.classList.toggle('lamp',G.up.lamp>0);
+ const play=G.state==='play';
+ $('bUndo').classList.toggle('off',!play||!o||!o.built.length);
+ $('bDel').classList.toggle('off',!play||!o||!isComplete(o));
+ $('bQC').classList.toggle('off',!play);
+ $('bHelp').classList.toggle('off',!play||!o||G.helps<=0);
+ $('bHelp').textContent='🙋 喊同事帮忙 ('+G.helps+')';
+ const tk=$('task');
+ if(G.task&&play){tk.style.display='block';tk.style.left=G.task.x+'%';tk.style.top=G.task.y+'%';tk.textContent=G.task.e;tk.title='没人管的小任务:顺手点掉'}else tk.style.display='none';
+ const np=$('npc');if(G.helper){np.style.display='block';np.textContent='🧑‍🔧 同事小周 帮忙中…'}else np.style.display='none';
+ if(animT>G.toastUntil)$('toast').style.display='none';
+ renderBench();
+}
+function frame(ts){
+ if(lastTs!==null&&ts-lastTs<8)return;
+ let dr=lastTs===null?0:(ts-lastTs)/1000;lastTs=ts;if(dr>0.1)dr=0.1;if(dr<0)dr=0;
+ animT+=dr;
+ try{step(dr*MODES[G.mode])}catch(e){document.documentElement.setAttribute('data-err',String(e&&e.stack||e).slice(0,300));throw e}
+ render();
+}
+function rafLoop(ts){frame(ts);requestAnimationFrame(rafLoop)}
+setInterval(()=>frame(performance.now()),16);
+requestAnimationFrame(rafLoop);
+
+/* ---------- events ---------- */
+$('orders').addEventListener('click',ev=>{
+ const cd=ev.target.closest('.card');if(!cd||G.state!=='play')return;
+ const id=+cd.dataset.id,o=G.orders.find(x=>x.id===id);if(!o)return;
+ if(ev.target.closest('[data-retry]')){retry(o);return}
+ selectOrder(id);
+});
+$('shelf').addEventListener('click',ev=>{const b=ev.target.closest('.part');if(b)tapPart(b.dataset.p)});
+$('bUndo').addEventListener('click',undoStep);
+$('bDel').addEventListener('click',deliver);
+$('bQC').addEventListener('click',doQC);
+$('bHelp').addEventListener('click',callHelper);
+$('task').addEventListener('click',collectTask);
+$('modal').addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,v=b.dataset.v;
+ if(a==='start')newGame();else if(a==='begin')startPlay();else if(a==='buy')buyUp(v);else if(a==='next')nextDay();
+ else if(a==='final')endGame();else if(a==='listen')cmpListen();else if(a==='pick')cmpChoose(+v);else if(a==='cmpdone')cmpDone();
+ else if(a==='poster')dlPoster();else if(a==='again')newGame();
+});
+$('dAuto').addEventListener('click',()=>setMode('auto'));
+$('dSkip').addEventListener('click',()=>{if(G.state==='play'||G.state==='banner'||G.state==='sum'||G.state==='title'){if(G.state==='title')newGame();setMode('skip')}});
+$('dClear').addEventListener('click',()=>setMode('clear'));
+$('dInst').addEventListener('click',instantResult);
+$('dStop').addEventListener('click',stopDemo);
+
+/* ---------- ticker / title ---------- */
+const FEED=['📣 小王 连续 10 单零缺陷','📣 阿琳 今天交付 18 单','📣 老周 用品检拦下了一个瑕疵件','📣 小李 升级了自动贴膜机','📣 Mia 把投诉顾客变成了回头客','📣 大鹏 喊同事帮忙,一起冲过了晚高峰','📣 小陈 顺手清掉了工位旁的小任务'];
+$('tickIn').textContent='(演示数据) '+FEED.join('      ');
+function showTitle(){
+ G.state='title';
+ showModal('<h2>📱 手机组装传奇</h2><p class="sm" style="text-align:center">公司内部活动 · 用小游戏认识 8 条价值观</p>'+
+  '<p>你是小米产线上的装配员:顾客从右边排队进来,<b>读懂他们的话</b>,把手机一层层装好、交付出去。共 3 天,每天都更忙。</p>'+
+  '<p class="sm">🎧 和用户交朋友 · 📊 工程师思维 · 🙋 主人翁精神 · 🤝 信任第一<br>💡 共创共识 · 🎯 结果导向 · 💪 坚韧乐观 · 🌱 持续成长</p>'+
+  '<p class="sm">📅 今日种子 '+SEED+':全公司同一天订单序列相同。游戏内人名、动态、投诉均为演示虚构。</p>'+
+  '<button class="btn pri" data-act="start">开始游戏 ▶</button>');
+}
+window.__g=()=>G;
+showTitle();render();
+</script></body></html>
