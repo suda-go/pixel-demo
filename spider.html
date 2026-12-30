@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>价值观蜘蛛纸牌</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:8px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+  #app{width:min(900px,100%);margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between}
+  h3{margin:4px 0;font-size:18px}
+  .sub{font-size:12px;color:#8a6a50;text-align:center;margin:3px 0}
+  button{font-family:inherit;font-size:13px;border:0;border-radius:9px;padding:7px 10px;background:#ff6900;color:#fff;cursor:pointer;touch-action:manipulation}
+  button:disabled{opacity:.4;cursor:default}
+  button.alt{background:#fff;color:#c24f00;border:1px solid #ffb27a}
+  button.on{background:#ff6900;color:#fff}
+  #btnSnd{background:#fff;color:#333;border:1px solid #ffb27a;font-size:16px;padding:4px 9px}
+  #diff,#tools,#newrow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+  #vbar{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0}
+  .vcell{background:#f1dcc8;border-radius:8px;text-align:center;padding:3px 1px;filter:grayscale(1);opacity:.55;transition:all .35s}
+  .vcell .vi{font-size:clamp(16px,4.6vw,26px);line-height:1.2}
+  .vcell .vn{font-size:clamp(8px,2.3vw,12px);line-height:1.15;white-space:nowrap;overflow:hidden}
+  .vcell.lit{filter:none;opacity:1;background:linear-gradient(#ffd9a8,#ff9d4d);box-shadow:0 0 8px #ffa24d;color:#4a1f00}
+  .vcell.pop{animation:pop .7s}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+  #hud{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px}
+  #hud b{color:#ff6900}
+  #msg{min-height:20px;font-size:13px;text-align:center;color:#c24f00;margin:3px 0}
+  #board{position:relative;width:100%;touch-action:none;background:#ffe8cf;border-radius:12px;box-shadow:0 4px 0 #e0b98f;overflow:hidden}
+  .slot,.fslot{position:absolute;border:1.5px dashed #d9a877;border-radius:6px;width:var(--w);height:var(--h);z-index:0}
+  .slot.tgt{border-color:#ff6900;background:rgba(255,105,0,.18)}
+  .slot.hint{animation:hl .6s infinite alternate}
+  .card{position:absolute;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.1);background:#fff;border:1px solid #bfae9a;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .28s ease,top .28s ease;overflow:hidden;font-weight:700}
+  .card .face{display:none;position:absolute;inset:0}
+  .card.up .face{display:block}
+  .card .back{position:absolute;inset:0;background:linear-gradient(135deg,#ff8a1f,#ff5a00);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:calc(var(--w)*.34);border:2px solid #fff;border-radius:calc(var(--w)*.1)}
+  .card.up .back{display:none}
+  .card.red{color:#d8262c}.card.blk{color:#222}
+  .card.fc{background:#fff6e8}
+  .cr{position:absolute;left:7%;top:2%;font-size:max(10px,calc(var(--w)*.33));line-height:1.05;letter-spacing:-.5px}
+  .cr i{font-style:normal;margin-left:1px}
+  .bs{position:absolute;right:8%;bottom:2%;font-size:calc(var(--w)*.5);opacity:.85}
+  .fe{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);font-size:calc(var(--w)*.5)}
+  .mi{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);width:calc(var(--w)*.62);height:calc(var(--w)*.42);line-height:calc(var(--w)*.42);text-align:center;background:#ff6900;color:#fff;border-radius:28%;font-weight:900;font-size:calc(var(--w)*.28)}
+  .card.sel{outline:2px solid #ff6900;box-shadow:0 0 8px #ff6900;filter:brightness(1.05)}
+  .card.tgt{outline:2px dashed #ff6900}
+  .card.hint{animation:hl .6s infinite alternate;outline:3px solid #2aa84a}
+  @keyframes hl{from{box-shadow:0 0 0 #2aa84a}to{box-shadow:0 0 12px 3px #2aa84a}}
+  .card.flip .face{animation:flp .3s}
+  @keyframes flp{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .card.dragging{transition:none!important;z-index:900!important;box-shadow:0 6px 12px rgba(0,0,0,.4)}
+  #rules{font-size:12px;background:#fff;border-radius:10px;padding:6px 10px;margin:8px 0;color:#6a4a30}
+  #rules summary{cursor:pointer;font-weight:700}
+  #demo{border:2px dashed #e08a3c;border-radius:12px;padding:8px;margin:10px 0;background:#fff8f0;text-align:center}
+  #demo .t{font-weight:700;margin-bottom:6px}
+  #demo div.bs2{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  #vmodal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2000}
+  #vmodal.show{display:flex}
+  .vcard{pointer-events:auto;width:min(320px,86vw);background:linear-gradient(#fff,#ffe6cc);border:3px solid #ff6900;border-radius:18px;padding:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:zin .35s}
+  @keyframes zin{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .vcard .big{font-size:56px;line-height:1.1}
+  .vcard .vt{font-size:12px;color:#c24f00}
+  .vcard .vh{font-size:22px;font-weight:900;margin:2px 0}
+  .vcard .vd{font-size:14px;margin:4px 0 8px}
+  .vcard .vp{font-size:13px;background:#fff;border-radius:10px;padding:7px;text-align:left}
+  #result{position:fixed;inset:0;display:none;z-index:3000;background:rgba(40,15,0,.82);align-items:center;justify-content:center}
+  #result.show{display:flex}
+  #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .rpanel{position:relative;width:min(520px,94vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;padding:14px;text-align:center}
+  .rpanel h2{margin:2px 0;color:#ff6900}
+  .badge{display:inline-block;background:#333;color:#ffd24d;border-radius:8px;padding:2px 8px;font-size:12px;margin:2px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+  .stats div{background:#fff1e3;border-radius:8px;padding:5px 2px;font-size:12px}
+  .stats b{display:block;font-size:17px;color:#ff6900}
+  .chips span{display:inline-block;background:#ffe3c7;color:#a23f00;border-radius:12px;padding:3px 9px;font-size:12px;margin:2px}
+  .vlist{text-align:left;font-size:12px;margin:8px 0}
+  .vlist div{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px dashed #f0d5b8}
+  .vlist .ic{font-size:22px;width:28px;text-align:center}
+  #posterCv{width:160px;height:auto;border-radius:8px;border:1px solid #eee;margin:4px 0}
+</style></head>
+<body>
+<div id="app">
+  <header><h3>🧡 价值观蜘蛛纸牌</h3><button id="btnSnd" title="音效开关">🔊</button></header>
+  <div class="sub">收走 8 组同花色 K→A 顺子,点亮小米 8 条价值观。难度越高越考验「持续成长」。</div>
+  <div id="diff"></div>
+  <div class="sub" id="seedInfo"></div>
+  <div id="vbar"></div>
+  <div id="hud"></div>
+  <div id="tools">
+    <button id="btnDeal">📥 新需求来了(剩 5 次)</button>
+    <button id="btnUndo" class="alt">↩ 再来一次</button>
+    <button id="btnHint" class="alt">💡 问问同事</button>
+  </div>
+  <div class="sub">↩ 坚韧乐观:走错了就退一步 · 💡 共创共识:找同事一起想办法</div>
+  <div id="msg"></div>
+  <div id="board"></div>
+  <div id="newrow"><button id="btnDaily" class="alt">📅 今日牌局</button><button id="btnNew" class="alt">🎲 换一局</button></div>
+  <details id="rules"><summary>📖 规则说明</summary>
+    <div>1. 两副牌 104 张,10 列牌桌,每列只有最上面一张翻开,剩余 50 张分 5 次发牌。</div>
+    <div>2. 任何牌可放到比它大 1 点的牌上(不论花色);只有同花色连续递减的一串才能整串移动。空列可放任何牌或同花色序列。</div>
+    <div>3. 某列凑齐同花色 K→A 共 13 张时自动收走,每收走一组点亮一条价值观,收走 8 组即胜利。</div>
+    <div>4. 发牌规则:本 demo 选择宽松规则,有空列时也允许「新需求来了」发牌(每列各发 1 张)。</div>
+    <div>5. 操作:点一张牌选中该串再点目标列;若只有一个合适目标(或只有一个同花色目标)点一下自动吸附;也可以拖拽。</div>
+    <div>6. 每日牌局:同一天、同一难度全公司牌局相同(种子 = 日期 + 难度);「换一局」为随机牌局。</div>
+  </details>
+  <div id="demo"><div class="t">🛠 演示模式</div>
+    <div class="bs2">
+      <button id="btnStep" class="alt">🤖 自动走一步</button>
+      <button id="btnAuto" class="alt">▶ 自动玩</button>
+      <button id="btnClear" class="alt">🏁 自动通关</button>
+      <button id="btnResult" class="alt">⚡ 直接看结算</button>
+      <button id="btnStopDemo" class="alt">⏹ 停止</button>
+    </div>
+  </div>
+</div>
+<div id="vmodal"><div class="vcard" id="vcard"></div></div>
+<div id="result"><canvas id="fx"></canvas><div class="rpanel" id="rpanel"></div></div>
+
+<script>
+/*CORE-START*/
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function suitPlan(n){return n===1?[0,0,0,0,0,0,0,0]:n===2?[0,0,0,0,1,1,1,1]:[0,0,1,1,2,2,3,3];}
+function makeDeck(n){var d=[],id=0,p=suitPlan(n);for(var g=0;g<8;g++)for(var r=1;r<=13;r++)d.push({id:id++,s:p[g],r:r,up:false});return d;}
+function shuffleArr(a,rnd){for(var i=a.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function newGame(n,seed){
+  var deck=shuffleArr(makeDeck(n),mulberry32(seed)),cols=[],k=0;
+  for(var c=0;c<10;c++){var cnt=c<4?6:5;var col=deck.slice(k,k+cnt);k+=cnt;col[col.length-1].up=true;cols.push(col);}
+  return {suits:n,seed:seed,cols:cols,stock:deck.slice(k),found:[],done:0,steps:0,undos:0,hints:0,won:false,demo:false};
+}
+function canPickup(st,c,i){
+  var col=st.cols[c];if(i<0||i>=col.length)return false;
+  for(var j=i;j<col.length;j++){
+    if(!col[j].up)return false;
+    if(j>i&&!(col[j].s===col[j-1].s&&col[j].r===col[j-1].r-1))return false;
+  }
+  return true;
+}
+function canDrop(st,c,i,t){
+  if(t===c||t<0||t>9)return false;
+  if(!canPickup(st,c,i))return false;
+  var tc=st.cols[t];if(!tc.length)return true;
+  return tc[tc.length-1].r===st.cols[c][i].r+1;
+}
+function removeComplete(st,t){
+  var col=st.cols[t],n=col.length;if(n<13)return null;
+  var s=col[n-1].s;
+  for(var j=0;j<13;j++){var cd=col[n-13+j];if(!cd.up||cd.s!==s||cd.r!==13-j)return null;}
+  var cards=col.splice(n-13,13);
+  var ids=cards.map(function(x){return x.id;});
+  st.found.push(ids);st.done++;
+  if(col.length&&!col[col.length-1].up)col[col.length-1].up=true;
+  if(st.done>=8)st.won=true;
+  return {col:t,suit:s,ids:ids,k:st.found.length-1};
+}
+function collectAll(st){var res=[];for(var t=0;t<10;t++){var r=removeComplete(st,t);if(r)res.push(r);}return res;}
+function applyMove(st,c,i,t){
+  var col=st.cols[c],moved=col.splice(i);
+  for(var j=0;j<moved.length;j++)st.cols[t].push(moved[j]);
+  var flipped=false;
+  if(col.length&&!col[col.length-1].up){col[col.length-1].up=true;flipped=true;}
+  var comps=[],r=removeComplete(st,t);if(r)comps.push(r);
+  return {flipped:flipped,comps:comps};
+}
+function dealStock(st){
+  if(!st.stock.length)return null;
+  var n=Math.min(10,st.stock.length),cards=st.stock.splice(st.stock.length-n,n);
+  for(var c=0;c<n;c++){cards[c].up=true;st.cols[c].push(cards[c]);}
+  return {comps:collectAll(st)};
+}
+function dealsLeft(st){return Math.ceil(st.stock.length/10);}
+function cloneState(st){
+  function cc(x){return {id:x.id,s:x.s,r:x.r,up:x.up};}
+  return {suits:st.suits,cols:st.cols.map(function(c){return c.map(cc);}),stock:st.stock.map(cc),found:st.found.map(function(f){return f.slice();}),done:st.done,won:st.won};
+}
+function sig(st){return st.cols.map(function(c){return c.map(function(x){return x.up?(x.s*14+x.r):'x';}).join(',');}).join('|');}
+function listMoves(st){
+  var out=[];
+  for(var c=0;c<10;c++){
+    var col=st.cols[c];if(!col.length)continue;
+    var s=col.length-1;
+    while(s>0&&col[s-1].up&&col[s-1].s===col[s].s&&col[s-1].r===col[s].r+1)s--;
+    if(!col[col.length-1].up)continue;
+    for(var i=s;i<col.length;i++){
+      var card=col[i],below=i>0?col[i-1]:null,emptyDone=false;
+      for(var t=0;t<10;t++){
+        if(!canDrop(st,c,i,t))continue;
+        var tc=st.cols[t],score=0;
+        if(tc.length){if(tc[tc.length-1].s===card.s)score+=50;}
+        else{if(i===0)continue;if(emptyDone)continue;emptyDone=true;}
+        if(below){
+          if(!below.up)score+=40;
+          else if(i>s)score-=45;
+        }else if(tc.length)score+=25;
+        score+=(col.length-i)*0.3;
+        out.push({c:c,i:i,t:t,score:score});
+      }
+    }
+  }
+  out.sort(function(a,b){return b.score-a.score;});
+  return out;
+}
+function goodMoves(st){return listMoves(st).filter(function(m){return m.score>=5;});}
+function chooseMove(st,seen){
+  seen.add(sig(st));
+  var ms=goodMoves(st);
+  for(var k=0;k<ms.length&&k<12;k++){
+    var m=ms[k],cl=cloneState(st);applyMove(cl,m.c,m.i,m.t);
+    if(!seen.has(sig(cl)))return m;
+  }
+  return null;
+}
+function takeCard(st,s,r){
+  for(var c=0;c<10;c++){var col=st.cols[c];for(var j=col.length-1;j>=0;j--)if(col[j].s===s&&col[j].r===r)return col.splice(j,1)[0];}
+  for(var q=st.stock.length-1;q>=0;q--)if(st.stock[q].s===s&&st.stock[q].r===r)return st.stock.splice(q,1)[0];
+  return null;
+}
+function cheatStep(st){
+  if(st.done>=8)return null;
+  var cnt=[0,0,0,0];
+  st.cols.forEach(function(col){col.forEach(function(x){cnt[x.s]++;});});
+  st.stock.forEach(function(x){cnt[x.s]++;});
+  var s=-1;for(var q=0;q<4;q++)if(cnt[q]>=13){s=q;break;}
+  if(s<0)return null;
+  var pick=[];
+  for(var r=13;r>=1;r--){var g=takeCard(st,s,r);g.up=true;pick.push(g);}
+  st.cols.forEach(function(col){if(col.length&&!col[col.length-1].up)col[col.length-1].up=true;});
+  var tg=0;for(var c=1;c<10;c++)if(st.cols[c].length<st.cols[tg].length)tg=c;
+  pick.forEach(function(g){st.cols[tg].push(g);});
+  return {target:tg,suit:s};
+}
+function forceWin(st){
+  while(st.done<8){var x=cheatStep(st);if(!x)break;collectAll(st);}
+  return st.done>=8;
+}
+/*CORE-END*/
+
+/* ====== 数据 ====== */
+var VALUES=[
+ {ic:'🎧',n:'和用户交朋友',d:'真诚对待用户,才能赢得信任',pe:'💬',pn:'小米社区',pd:'用户的吐槽和点子,在这里都有人认真回应'},
+ {ic:'📊',n:'工程师思维',d:'技术为本,敢于探索',pe:'📷',pn:'手机影像',pd:'一次次反复调校,只为把真实的光影拍得更好'},
+ {ic:'🙋',n:'主人翁精神',d:'不让事情掉在地上',pe:'🤖',pn:'扫地机器人',pd:'墙角床底没人管的地方,它主动去扫'},
+ {ic:'🤝',n:'信任第一',d:'坦诚沟通,事情都摆在桌面上说',pe:'📶',pn:'小米路由器',pd:'网络状况一目了然,有话摆在桌面上说'},
+ {ic:'💡',n:'共创共识',d:'决策之后,坚定执行',pe:'🏠',pn:'米家互联',pd:'设备商量好了,就一起把事情做到位'},
+ {ic:'🎯',n:'结果导向',d:'凭数据发言,拿结果说话',pe:'⌚',pn:'小米手环',pd:'步数睡眠都是数据,用结果说话'},
+ {ic:'💪',n:'坚韧乐观',d:'永远相信美好的事情即将发生',pe:'🚗',pn:'小米汽车',pd:'路再长也往前开,相信下一个弯道就是好风景'},
+ {ic:'🌱',n:'持续成长',d:'追求极致,成为更优秀的自己',pe:'🔊',pn:'小爱同学',pd:'每天多学一点,回答得比昨天更好'}
+];
+var SUITS=['♠','♥','♣','♦'],SUITCLS=['blk','red','blk','red'];
+var RANKS=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+var FACE={11:'⌚',12:'🔊',13:'📱'};
+var DIFFS=[{n:1,t:'单花色(入门)'},{n:2,t:'双花色'},{n:4,t:'四花色'}];
+
+/* ====== 全局状态 ====== */
+var state=null,allCards=[],els={},cardLoc={},undoStack=[],seen=new Set();
+var sel=null,hintSet={},hintSlot=-1,drag=null,G={colW:30,gap:2,h:42,fu:15,fd:5,x0:0,rowH:50};
+var autoMode=null,autoTimer=null,autoT0=0,autoSteps=0,cheatT=null,cheatPending=false;
+var muted=false,actx=null,curSuits=1,isDaily=true,msgT=null,vmT=null,lastDone=0,hintT=null;
+var fx={t:null,parts:[],fl:[],last:0};
+function $(id){return document.getElementById(id);}
+var board=$('board');
+
+/* ====== 音效 ====== */
+function ensureAudio(){
+  if(actx||muted)return;
+  try{var AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC();}catch(e){}
+  if(actx&&actx.state==='suspended'){try{actx.resume();}catch(e){}}
+}
+function tone(f,d,ty,v,dl){
+  if(muted||!actx)return;
+  try{
+    var t0=actx.currentTime+(dl||0),o=actx.createOscillator(),g=actx.createGain();
+    o.type=ty||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||0.08,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+d);
+    o.connect(g);g.connect(actx.destination);o.start(t0);o.stop(t0+d+0.02);
+  }catch(e){}
+}
+function sfx(k){
+  if(muted)return;
+  if(k==='place')tone(330,.07,'triangle',.09);
+  else if(k==='flip')tone(720,.06,'sine',.07);
+  else if(k==='deal')tone(260,.05,'square',.04);
+  else if(k==='collect'){[523,659,784,1047].forEach(function(f,i){tone(f,.18,'triangle',.09,i*.08);});}
+  else if(k==='win'){[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,.25,'triangle',.1,i*.12);});}
+  else if(k==='bad')tone(150,.12,'sawtooth',.05);
+}
+$('btnSnd').onclick=function(){muted=!muted;this.textContent=muted?'🔇':'🔊';if(!muted)ensureAudio();};
+
+/* ====== 日期种子 ====== */
+function todayStr(){var d=new Date();function p(x){return x<10?'0'+x:''+x;}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function seedFor(suits,daily){return daily?hashStr(todayStr()+'|'+suits):(hashStr(String(Date.now())+Math.random())||1);}
+
+/* ====== 构建 / 开局 ====== */
+function buildCard(c){
+  var el=document.createElement('div');
+  el.className='card '+SUITCLS[c.s]+(c.r>=11?' fc':'');
+  el.dataset.id=c.id;
+  var mid=c.r===1?'<span class="mi">mi</span>':c.r>=11?'<span class="fe">'+FACE[c.r]+'</span>':'<span class="bs">'+SUITS[c.s]+'</span>';
+  el.innerHTML='<div class="face"><b class="cr">'+RANKS[c.r]+'<i>'+SUITS[c.s]+'</i></b>'+mid+'</div><div class="back"><span>mi</span></div>';
+  return el;
+}
+function startGame(suits,daily){
+  stopDemo();hideModal();hideResult();
+  curSuits=suits;isDaily=daily;
+  state=newGame(suits,seedFor(suits,daily));
+  state.startT=0;state.endT=0;
+  undoStack=[];seen=new Set();sel=null;hintSet={};hintSlot=-1;lastDone=0;
+  Array.prototype.slice.call(board.querySelectorAll('.card')).forEach(function(e){board.removeChild(e);});
+  allCards=[];state.cols.forEach(function(c){c.forEach(function(x){allCards.push(x);});});
+  state.stock.forEach(function(x){allCards.push(x);});
+  allCards.sort(function(a,b){return a.id-b.id;});
+  els={};
+  allCards.forEach(function(c){var e=buildCard(c);els[c.id]=e;board.appendChild(e);});
+  ensureSlots();
+  layout();
+  // 初始: 所有牌在牌堆位置(无过渡),再飞向各列
+  var delays={};
+  state.cols.forEach(function(col,c){col.forEach(function(cd,j){delays[cd.id]=(j*10+c)*14;});});
+  var up0={};allCards.forEach(function(cd){up0[cd.id]=cd.up;cd.up=false;});
+  allCards.forEach(function(cd){els[cd.id].style.transition='none';});
+  renderAt(true);
+  void board.offsetWidth;
+  allCards.forEach(function(cd){cd.up=up0[cd.id];els[cd.id].style.transition='';});
+  render({delays:delays});
+  updateDiffUI();updateHud();
+  $('seedInfo').textContent=daily?('📅 今日牌局(全公司同一天同一难度牌局相同):'+todayStr()+' · '+diffName(suits)):('🎲 随机牌局 · '+diffName(suits)+'(种子 '+state.seed+')');
+  setMsg('开局!点一张牌选中,再点目标列;或直接拖拽。');
+}
+function diffName(n){for(var i=0;i<DIFFS.length;i++)if(DIFFS[i].n===n)return DIFFS[i].t;return '';}
+function updateDiffUI(){
+  var h='';DIFFS.forEach(function(d){h+='<button class="'+(d.n===curSuits?'on':'alt')+'" data-n="'+d.n+'">'+d.t+'</button>';});
+  $('diff').innerHTML=h;
+  Array.prototype.forEach.call($('diff').querySelectorAll('button'),function(b){b.onclick=function(){startGame(parseInt(b.dataset.n,10),true);};});
+}
+var slotEls=[],fslotEls=[];
+function ensureSlots(){
+  if(slotEls.length)return;
+  for(var i=0;i<10;i++){var s=document.createElement('div');s.className='slot';board.appendChild(s);slotEls.push(s);}
+  for(var k=0;k<8;k++){var f=document.createElement('div');f.className='fslot';board.appendChild(f);fslotEls.push(f);}
+}
+(function(){
+  var h='';VALUES.forEach(function(v,i){h+='<div class="vcell" id="vc'+i+'"><div class="vi">'+v.ic+'</div><div class="vn">'+v.n+'</div></div>';});
+  $('vbar').innerHTML=h;
+})();
+
+/* ====== 布局与渲染 ====== */
+function layout(){
+  var bw=board.clientWidth||360;
+  G.bw=bw;G.gap=bw<520?2:6;
+  G.colW=Math.max(20,Math.min(86,Math.floor((bw-G.gap*9)/10)));
+  G.h=Math.round(G.colW*1.42);
+  G.fu=Math.max(15,G.colW*0.42);G.fd=Math.max(5,G.colW*0.14);
+  G.x0=Math.floor((bw-(10*G.colW+9*G.gap))/2);
+  G.rowH=G.h+8;
+  board.style.setProperty('--w',G.colW+'px');board.style.setProperty('--h',G.h+'px');
+}
+function render(opts){
+  layout();renderAt(false,opts);
+}
+function renderAt(noPaint,opts){
+  opts=opts||{};
+  var st=state,step=G.colW+G.gap,pos={},maxB=G.rowH+6+G.h;
+  var delays=opts.delays||{};
+  if(opts.comps){opts.comps.forEach(function(cp){cp.ids.forEach(function(id){var r=allCards[id].r;delays[id]=(13-r)*28;});});}
+  cardLoc={};
+  var avail=Math.max(G.h*4.2,window.innerHeight-330);
+  for(var c=0;c<10;c++){
+    var col=st.cols[c],downs=0,ups=0;
+    col.forEach(function(cd){if(cd.up)ups++;else downs++;});
+    var fu=G.fu,fd=G.fd,need=downs*fd+ups*fu,room=avail-G.h;
+    if(need>room){var sc=Math.max(room/need,0.45);fu*=sc;fd*=sc;}
+    var y=G.rowH+6;
+    for(var j=0;j<col.length;j++){
+      var cd=col[j];pos[cd.id]={x:G.x0+c*step,y:y,z:j+1};cardLoc[cd.id]={k:'col',c:c,i:j};
+      if(j<col.length-1)y+=cd.up?fu:fd;
+    }
+    maxB=Math.max(maxB,y+G.h);
+    slotEls[c].style.left=(G.x0+c*step)+'px';slotEls[c].style.top=(G.rowH+6)+'px';
+  }
+  st.stock.forEach(function(cd,k){var pile=Math.floor(k/10);pos[cd.id]={x:G.x0+pile*G.colW*0.3,y:0,z:k+1};cardLoc[cd.id]={k:'stock'};});
+  var sp=G.colW*0.6,rx=G.x0+10*G.colW+9*G.gap-G.colW;
+  for(var q=0;q<8;q++){fslotEls[q].style.left=(rx-(7-q)*sp)+'px';fslotEls[q].style.top='0px';}
+  st.found.forEach(function(ids,kk){
+    ids.forEach(function(id){var r=allCards[id].r;pos[id]={x:rx-(7-kk)*sp,y:0,z:200+kk*20+r};cardLoc[id]={k:'found'};});
+  });
+  allCards.forEach(function(cd){
+    var el=els[cd.id],p=pos[cd.id];if(!p)return;
+    el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.zIndex=p.z;
+    el.style.transitionDelay=delays[cd.id]!==undefined?delays[cd.id]+'ms':'';
+    var wasUp=el.classList.contains('up');
+    el.classList.toggle('up',cd.up);
+    if(cd.up&&!wasUp&&el.dataset.placed){el.classList.add('flip');(function(e){setTimeout(function(){e.classList.remove('flip');},350);})(el);}
+    el.dataset.placed='1';
+    el.classList.remove('dragging');
+  });
+  board.style.height=(maxB+12)+'px';
+  if(opts.delays||opts.comps){setTimeout(function(){allCards.forEach(function(cd){els[cd.id].style.transitionDelay='';});},1500);}
+  if(!noPaint){paint();updateHud();updateVbar();}
+}
+function paint(){
+  var selSet={},tgtSet={},emptyT={};
+  if(sel&&state.cols[sel.c]&&canPickup(state,sel.c,sel.i)){
+    state.cols[sel.c].slice(sel.i).forEach(function(cd){selSet[cd.id]=1;});
+    for(var t=0;t<10;t++)if(canDrop(state,sel.c,sel.i,t)){
+      var tc=state.cols[t];if(tc.length)tgtSet[tc[tc.length-1].id]=1;else emptyT[t]=1;
+    }
+  }
+  allCards.forEach(function(cd){
+    var el=els[cd.id];
+    el.classList.toggle('sel',!!selSet[cd.id]);el.classList.toggle('tgt',!!tgtSet[cd.id]);el.classList.toggle('hint',!!hintSet[cd.id]);
+  });
+  slotEls.forEach(function(s,i){s.classList.toggle('tgt',!!emptyT[i]);s.classList.toggle('hint',hintSlot===i);});
+}
+function elapsedMs(){if(!state.startT)return 0;return (state.endT||Date.now())-state.startT;}
+function fmtTime(ms){var s=Math.floor(ms/1000),m=Math.floor(s/60);s=s%60;return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;}
+function bestKey(){return 'mi_spider_best_'+curSuits;}
+function getBest(){try{return JSON.parse(localStorage.getItem(bestKey())||'null');}catch(e){return null;}}
+function updateHud(){
+  if(!state)return;
+  var b=getBest();
+  $('hud').innerHTML='<span>步数 <b id="hSteps">'+state.steps+'</b></span><span>用时 <b>'+fmtTime(elapsedMs())+'</b></span><span>撤销 <b>'+state.undos+'</b></span><span>提示 <b>'+state.hints+'</b></span><span>已收 <b>'+state.done+'/8</b></span><span>最佳 <b>'+(b?fmtTime(b.time)+' / '+b.steps+'步':'--')+'</b></span>';
+  var n=dealsLeft(state);
+  $('btnDeal').textContent='📥 新需求来了(剩 '+n+' 次)';
+  $('btnDeal').disabled=!n||state.won;
+  $('btnUndo').disabled=!undoStack.length||state.won;
+}
+function updateVbar(){
+  for(var i=0;i<8;i++){
+    var c=$('vc'+i),lit=i<state.done;
+    c.classList.toggle('lit',lit);
+    if(lit&&i>=lastDone){c.classList.add('pop');(function(e){setTimeout(function(){e.classList.remove('pop');},800);})(c);}
+  }
+  lastDone=state.done;
+}
+setInterval(function(){if(state&&!state.won)updateHud();},500);
+function setMsg(t,ms){$('msg').textContent=t;clearTimeout(msgT);if(ms)msgT=setTimeout(function(){$('msg').textContent='';},ms);}
+
+/* ====== 弹窗(价值观卡片) ====== */
+function showModal(k){
+  var v=VALUES[k];
+  $('vcard').innerHTML='<div class="vt">第 '+(k+1)+' 条价值观 · 已点亮</div><div class="big">'+v.ic+'</div><div class="vh">'+v.n+'</div><div class="vd">'+v.d+'</div><div class="vp">'+v.pe+' <b>'+v.pn+'</b>:'+v.pd+'</div>';
+  $('vmodal').classList.add('show');
+  clearTimeout(vmT);vmT=setTimeout(hideModal,1500);
+}
+function hideModal(){clearTimeout(vmT);$('vmodal').classList.remove('show');}
+$('vcard').onclick=hideModal;
+
+/* ====== 操作 ====== */
+function startClock(){if(!state.startT)state.startT=Date.now();}
+function snapshot(){
+  var ups=allCards.map(function(c){return c.up?1:0;});
+  return {cols:state.cols.map(function(c){return c.map(function(x){return x.id;});}),stock:state.stock.map(function(x){return x.id;}),found:state.found.map(function(f){return f.slice();}),ups:ups,done:state.done,steps:state.steps};
+}
+function pushUndo(){undoStack.push(snapshot());if(undoStack.length>400)undoStack.shift();}
+function doUndo(){
+  if(autoMode||state.won||!undoStack.length)return;
+  var s=undoStack.pop();
+  state.cols=s.cols.map(function(c){return c.map(function(id){return allCards[id];});});
+  state.stock=s.stock.map(function(id){return allCards[id];});
+  state.found=s.found;state.done=s.done;state.steps=s.steps;
+  allCards.forEach(function(c,i){c.up=!!s.ups[i];});
+  state.undos++;sel=null;clearHint();sfx('flip');
+  render();setMsg('↩ 退一步,坚韧乐观,再来一次!',2000);
+}
+function afterComps(comps){
+  if(!comps||!comps.length)return;
+  comps.forEach(function(cp,n){
+    sfx('collect');
+    if(n===0)showModal(cp.k);else setTimeout(function(){showModal(cp.k);},n*1600);
+  });
+  if(state.won){
+    state.endT=Date.now();
+    setTimeout(function(){sfx('win');showResult();},1700+(comps.length-1)*1600);
+  }
+}
+function clearHint(){hintSet={};hintSlot=-1;clearTimeout(hintT);}
+function doMove(c,i,t){
+  pushUndo();startClock();
+  var res=applyMove(state,c,i,t);state.steps++;
+  sel=null;clearHint();
+  sfx(res.flipped?'flip':'place');
+  render({comps:res.comps});
+  afterComps(res.comps);
+}
+function doDeal(){
+  if(!state.stock.length||state.won)return false;
+  pushUndo();startClock();
+  var delays={},n=Math.min(10,state.stock.length),base=state.stock.length-n;
+  for(var c=0;c<n;c++)delays[state.stock[base+c].id]=c*40;
+  var res=dealStock(state);state.steps++;sel=null;clearHint();
+  sfx('deal');
+  render({delays:delays,comps:res.comps});
+  afterComps(res.comps);
+  return true;
+}
+function targetsFor(c,i){
+  var ne=[],hasEmpty=false;
+  for(var t=0;t<10;t++)if(canDrop(state,c,i,t)){if(state.cols[t].length)ne.push(t);else hasEmpty=true;}
+  return {ne:ne,empty:hasEmpty};
+}
+function emptyCol(){for(var t=0;t<10;t++)if(!state.cols[t].length)return t;return -1;}
+function handleClick(c,i){
+  if(sel&&sel.c!==c){
+    if(canDrop(state,sel.c,sel.i,c)){doMove(sel.c,sel.i,c);return;}
+    if(i>=0&&canPickup(state,c,i)){sel=null;handleClick(c,i);return;}
+    sfx('bad');sel=null;paint();setMsg('这里放不下:要放在比它大 1 点的牌上',1800);return;
+  }
+  if(sel&&sel.c===c){
+    if(i<0||i===sel.i){sel=null;paint();return;}
+    if(canPickup(state,c,i)){sel={c:c,i:i};paint();return;}
+    sel=null;paint();return;
+  }
+  if(i>=0&&canPickup(state,c,i)){
+    var tg=targetsFor(c,i),card=state.cols[c][i],pick=-1;
+    if(tg.ne.length===1)pick=tg.ne[0];
+    else if(tg.ne.length>1){
+      var same=tg.ne.filter(function(t){var tc=state.cols[t];return tc[tc.length-1].s===card.s;});
+      if(same.length===1)pick=same[0];
+    }
+    if(pick>=0){doMove(c,i,pick);return;}
+    if(tg.ne.length===0&&!tg.empty){sfx('bad');setMsg('这张牌暂时没有可去的地方',1500);return;}
+    sel={c:c,i:i};paint();return;
+  }
+  if(i>=0){sfx('bad');}
+}
+function colAt(x){
+  var step=G.colW+G.gap,k=Math.floor((x-G.x0)/step);
+  if(k<0)k=0;if(k>9)k=9;return k;
+}
+function boardPt(e){var r=board.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+board.addEventListener('pointerdown',function(e){
+  ensureAudio();
+  if(!state||state.won||autoMode)return;
+  if(e.button>0)return;
+  var pt=boardPt(e),el=e.target.closest?e.target.closest('.card'):null;
+  var loc=el?cardLoc[el.dataset.id]:null;
+  if(loc&&loc.k==='stock'){doDeal();return;}
+  if(loc&&loc.k==='found')return;
+  if(!loc&&pt.y<G.rowH)return;
+  var c=loc?loc.c:colAt(pt.x),i=loc?loc.i:-1;
+  if(i>=0&&canPickup(state,c,i)){
+    drag={c:c,i:i,sx:e.clientX,sy:e.clientY,on:false,ids:[]};
+  }else handleClick(c,i);
+});
+window.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.on){
+    if(Math.abs(dx)+Math.abs(dy)<8)return;
+    drag.on=true;
+    drag.ids=state.cols[drag.c].slice(drag.i).map(function(x){return x.id;});
+    drag.base=drag.ids.map(function(id){var el=els[id];return {x:parseFloat(el.style.left),y:parseFloat(el.style.top)};});
+    drag.ids.forEach(function(id){els[id].classList.add('dragging');});
+  }
+  drag.ids.forEach(function(id,k){var el=els[id];el.style.left=(drag.base[k].x+dx)+'px';el.style.top=(drag.base[k].y+dy)+'px';});
+  drag.dx=dx;
+});
+function endDrag(e,cancel){
+  if(!drag)return;
+  var d=drag;drag=null;
+  if(!d.on){if(!cancel)handleClick(d.c,d.i);return;}
+  var cx=d.base[0].x+(d.dx||0)+G.colW/2,t=colAt(cx);
+  if(!cancel&&canDrop(state,d.c,d.i,t))doMove(d.c,d.i,t);
+  else{if(!cancel&&t!==d.c)sfx('bad');render();}
+}
+window.addEventListener('pointerup',function(e){endDrag(e,false);});
+window.addEventListener('pointercancel',function(e){endDrag(e,true);});
+window.addEventListener('resize',function(){if(state)render();});
+
+/* ====== 工具栏 ====== */
+$('btnDeal').onclick=function(){ensureAudio();if(autoMode||state.won)return;doDeal();};
+$('btnUndo').onclick=function(){ensureAudio();doUndo();};
+$('btnHint').onclick=function(){
+  ensureAudio();
+  if(autoMode||state.won)return;
+  state.hints++;sel=null;clearHint();
+  var ms=goodMoves(state);
+  if(ms.length){
+    var m=ms[0],col=state.cols[m.c];
+    col.slice(m.i).forEach(function(cd){hintSet[cd.id]=1;});
+    var tc=state.cols[m.t];
+    if(tc.length)hintSet[tc[tc.length-1].id]=1;else hintSlot=m.t;
+    setMsg('💡 同事建议:把 '+RANKS[col[m.i].r]+SUITS[col[m.i].s]+' 起的牌挪到'+(tc.length?(' '+RANKS[tc[tc.length-1].r]+SUITS[tc[tc.length-1].s]+' 上'):'空列里'),4000);
+  }else if(state.stock.length){
+    setMsg('💡 该发新需求了',4000);
+    $('btnDeal').animate&&$('btnDeal').animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:500,iterations:3});
+  }else{
+    var any=listMoves(state);
+    if(any.length){var m2=any[0];state.cols[m2.c].slice(m2.i).forEach(function(cd){hintSet[cd.id]=1;});var t2=state.cols[m2.t];if(t2.length)hintSet[t2[t2.length-1].id]=1;else hintSlot=m2.t;setMsg('💡 只剩这类调整了,试试看',4000);}
+    else setMsg('💡 暂时没有可走的了,试试「再来一次」',4000);
+  }
+  paint();updateHud();
+  hintT=setTimeout(function(){hintSet={};hintSlot=-1;paint();},3500);
+};
+$('btnDaily').onclick=function(){ensureAudio();startGame(curSuits,true);};
+$('btnNew').onclick=function(){ensureAudio();startGame(curSuits,false);};
+
+/* ====== 演示模式 ====== */
+function aiStep(){
+  if(state.won)return 'won';
+  var mv=chooseMove(state,seen);
+  if(mv){doMove(mv.c,mv.i,mv.t);seen.add(sig(state));return 'move';}
+  if(state.stock.length){doDeal();seen.add(sig(state));return 'deal';}
+  return 'stuck';
+}
+function stopDemo(){
+  clearInterval(autoTimer);autoTimer=null;clearTimeout(cheatT);cheatT=null;
+  var was=autoMode;autoMode=null;
+  if(cheatPending&&state){
+    cheatPending=false;
+    var comps=collectAll(state);render({comps:comps});afterComps(comps);
+  }
+  if(was&&state&&!state.won)setMsg('⏹ 演示已停止',1500);
+  setDemoBtns();
+}
+function setDemoBtns(){
+  $('btnAuto').classList.toggle('on',autoMode==='auto');
+  $('btnClear').classList.toggle('on',autoMode==='clear'||autoMode==='cheat');
+}
+function startAuto(mode){
+  if(!state||state.won)return;
+  stopDemo();hideResult();
+  autoMode=mode;autoT0=Date.now();autoSteps=0;sel=null;clearHint();paint();
+  autoTimer=setInterval(autoTick,mode==='clear'?140:380);
+  setMsg(mode==='clear'?'🏁 自动通关中…':'▶ 自动玩中…');
+  setDemoBtns();
+}
+function autoTick(){
+  if(!autoMode||autoMode==='cheat')return;
+  if(state.won){stopDemo();return;}
+  if(autoMode==='clear'&&(Date.now()-autoT0>28000||autoSteps>200)){beginCheat();return;}
+  autoSteps++;
+  var r=aiStep();
+  if(r==='stuck'){
+    if(autoMode==='clear')beginCheat();
+    else{stopDemo();setMsg('🤖 AI 卡住了,可以点「🏁 自动通关」',4000);}
+  }
+}
+function beginCheat(){
+  clearInterval(autoTimer);autoTimer=null;
+  autoMode='cheat';state.demo=true;undoStack=[];
+  setMsg('🎬 演示作弊:剩余的牌按顺子逐组收走');setDemoBtns();
+  cheatLoop();
+}
+function cheatLoop(){
+  if(autoMode!=='cheat'||state.won)return;
+  startClock();
+  var x=cheatStep(state);
+  if(!x){forceWin(state);render();state.endT=Date.now();autoMode=null;setDemoBtns();showResult();return;}
+  cheatPending=true;render();sfx('place');
+  cheatT=setTimeout(function(){
+    cheatPending=false;
+    var comps=collectAll(state);
+    render({comps:comps});afterComps(comps);
+    if(state.won){autoMode=null;setDemoBtns();return;}
+    cheatT=setTimeout(cheatLoop,900);
+  },600);
+}
+$('btnStep').onclick=function(){
+  ensureAudio();if(state.won)return;stopDemo();
+  var r=aiStep();
+  setMsg(r==='move'?'🤖 走了一步':r==='deal'?'🤖 没有好走法,发了新需求':'🤖 卡住了,换一局或用「自动通关」',2500);
+};
+$('btnAuto').onclick=function(){ensureAudio();startAuto('auto');};
+$('btnClear').onclick=function(){ensureAudio();startAuto('clear');};
+$('btnResult').onclick=function(){
+  ensureAudio();
+  if(!state.won){stopDemo();state.demo=true;undoStack=[];forceWin(state);startClock();state.endT=Date.now();render();}
+  showResult();
+};
+$('btnStopDemo').onclick=function(){stopDemo();};
+
+/* ====== 结算 ====== */
+function titlesFor(st){
+  var t=['八条全亮'];
+  if(st.demo)t.unshift('演示模式完成');
+  if(!st.demo){
+    if(st.hints===0)t.push('零提示大师(工程师思维)');
+    if(st.undos===0)t.push('一气呵成(结果导向)');
+    if(st.undos>=5)t.push('屡败屡战(坚韧乐观)');
+    if(st.hints>=3)t.push('爱找同事商量(共创共识)');
+    if(st.suits===4)t.push('四花色挑战者(持续成长)');
+    else if(st.suits===2)t.push('进阶挑战者(持续成长)');
+    if(elapsedMs()<300000)t.push('速战速决(结果导向)');
+  }
+  return t;
+}
+function showResult(){
+  var st=state,ms=elapsedMs(),newRec=false,b=getBest();
+  if(!st.demo){
+    if(!b||ms<b.time||(ms===b.time&&st.steps<b.steps)){newRec=true;try{localStorage.setItem(bestKey(),JSON.stringify({time:ms,steps:st.steps}));}catch(e){}}
+  }
+  b=getBest();
+  var h='<h2>🎉 八条价值观全部点亮!</h2>';
+  if(st.demo)h+='<div class="badge">🛠 演示模式完成</div>';
+  h+='<div class="sub">'+diffName(st.suits)+' · '+(isDaily?('今日牌局 '+todayStr()):'随机牌局')+'</div>';
+  h+='<div class="stats"><div><b>'+st.steps+'</b>步数</div><div><b>'+fmtTime(ms)+'</b>用时</div><div><b>'+st.undos+'</b>撤销次数</div><div><b>'+st.hints+'</b>提示次数</div></div>';
+  h+='<div class="chips">'+titlesFor(st).map(function(x){return '<span>🏅 '+x+'</span>';}).join('')+'</div>';
+  if(!st.demo)h+='<div class="sub">'+(newRec?'🏆 新的本难度最佳!':'本难度最佳:')+(b?fmtTime(b.time)+' / '+b.steps+' 步':'')+'</div>';
+  h+='<div class="vlist">'+VALUES.map(function(v,i){return '<div><span class="ic">'+v.ic+'</span><span><b>'+(i+1)+' '+v.n+'</b> · '+v.d+'<br>'+v.pe+' '+v.pn+':'+v.pd+'</span></div>';}).join('')+'</div>';
+  h+='<canvas id="posterCv" width="540" height="800"></canvas>';
+  h+='<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap"><button id="rDl">📥 下载战报海报</button><button id="rAgain" class="alt">🔁 再玩一局</button><button id="rNew" class="alt">🎲 换一局</button><button id="rClose" class="alt">关闭</button></div>';
+  $('rpanel').innerHTML=h;
+  $('result').classList.add('show');
+  drawPoster($('posterCv'));
+  $('rDl').onclick=downloadPoster;
+  $('rAgain').onclick=function(){startGame(curSuits,true);};
+  $('rNew').onclick=function(){startGame(curSuits,false);};
+  $('rClose').onclick=hideResult;
+  fxStart();updateHud();
+}
+function hideResult(){$('result').classList.remove('show');fxStop();}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawPoster(cv){
+  var ctx=cv.getContext('2d');if(!ctx)return;
+  var g=ctx.createLinearGradient(0,0,540,800);g.addColorStop(0,'#ffa042');g.addColorStop(1,'#ff4d00');
+  ctx.fillStyle=g;ctx.fillRect(0,0,540,800);
+  ctx.fillStyle='rgba(255,255,255,.12)';for(var i=0;i<6;i++){ctx.beginPath();ctx.arc(60+i*90,40+(i%2)*30,38,0,7);ctx.fill();}
+  ctx.textAlign='center';ctx.fillStyle='#fff';
+  ctx.fillStyle='#fff';rr(ctx,230,30,80,56,16);ctx.fill();ctx.fillStyle='#ff6900';ctx.font='900 34px sans-serif';ctx.fillText('mi',270,70);
+  ctx.fillStyle='#fff';ctx.font='900 34px "PingFang SC",sans-serif';ctx.fillText('价值观蜘蛛纸牌 · 战报',270,128);
+  ctx.font='20px "PingFang SC",sans-serif';ctx.fillText('八条价值观全部点亮'+(state.demo?'(演示模式完成)':''),270,160);
+  for(var k=0;k<8;k++){
+    var cx=24+(k%2)*258,cy=184+Math.floor(k/2)*78,v=VALUES[k];
+    ctx.fillStyle='rgba(255,255,255,.93)';rr(ctx,cx,cy,246,68,14);ctx.fill();
+    ctx.font='34px sans-serif';ctx.textAlign='left';ctx.fillStyle='#000';ctx.fillText(v.ic,cx+10,cy+46);
+    ctx.fillStyle='#c24f00';ctx.font='bold 18px "PingFang SC",sans-serif';ctx.fillText((k+1)+' '+v.n,cx+56,cy+28);
+    ctx.fillStyle='#6a4a30';ctx.font='14px "PingFang SC",sans-serif';ctx.fillText(v.pe+' '+v.pn,cx+56,cy+52);
+  }
+  ctx.textAlign='center';
+  ctx.fillStyle='rgba(255,255,255,.95)';rr(ctx,24,508,492,96,16);ctx.fill();
+  var stats=[[state.steps,'步数'],[fmtTime(elapsedMs()),'用时'],[state.undos,'撤销'],[state.hints,'提示']];
+  stats.forEach(function(s,i){var x=24+61.5+i*123;ctx.fillStyle='#ff6900';ctx.font='900 30px sans-serif';ctx.fillText(String(s[0]),x,552);ctx.fillStyle='#6a4a30';ctx.font='15px "PingFang SC",sans-serif';ctx.fillText(s[1],x,582);});
+  ctx.fillStyle='#fff';ctx.font='bold 20px "PingFang SC",sans-serif';ctx.fillText('称号',270,640);
+  var ts=titlesFor(state).slice(0,4);ctx.font='17px "PingFang SC",sans-serif';
+  ts.forEach(function(t,i){ctx.fillText('🏅 '+t,270,668+i*26);});
+  ctx.font='14px "PingFang SC",sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
+  ctx.fillText(diffName(state.suits)+' · '+todayStr()+' · 持续成长,永远相信美好即将发生',270,782);
+}
+function downloadPoster(){
+  var cv=document.createElement('canvas');cv.width=540;cv.height=800;drawPoster(cv);
+  var a=document.createElement('a');a.download='价值观蜘蛛纸牌战报.png';a.href=cv.toDataURL('image/png');
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+
+/* ====== 烟花(setInterval 驱动,不依赖 rAF) ====== */
+function fxStart(){
+  fxStop();
+  var cv=$('fx');cv.width=window.innerWidth||800;cv.height=window.innerHeight||600;
+  fx.parts=[];fx.fl=[];fx.last=Date.now();fx.nb=0;
+  for(var i=0;i<14;i++)fx.fl.push({x:Math.random()*cv.width,y:Math.random()*cv.height,vy:40+Math.random()*60,r:Math.random()*6,e:VALUES[i%8].ic,s:22+Math.random()*16});
+  fx.t=setInterval(fxTick,40);
+}
+function fxStop(){if(fx.t){clearInterval(fx.t);fx.t=null;}}
+function fxTick(){
+  var cv=$('fx'),ctx=cv.getContext('2d');if(!ctx)return;
+  var now=Date.now(),dt=Math.min(0.1,(now-fx.last)/1000);fx.last=now;
+  fx.nb+=dt;
+  if(fx.nb>0.45){
+    fx.nb=0;var bx=cv.width*(0.15+Math.random()*0.7),by=cv.height*(0.12+Math.random()*0.4),col='hsl('+Math.floor(Math.random()*60+10)+',100%,'+(55+Math.random()*20)+'%)';
+    for(var i=0;i<36;i++){var a=Math.PI*2*i/36,sp=80+Math.random()*140;fx.parts.push({x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:1,c:col});}
+  }
+  ctx.clearRect(0,0,cv.width,cv.height);
+  fx.fl.forEach(function(f){
+    f.y+=f.vy*dt;f.r+=dt;if(f.y>cv.height+40){f.y=-40;f.x=Math.random()*cv.width;}
+    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.sin(f.r)*0.5);
+    ctx.fillStyle='rgba(255,255,255,.85)';rr(ctx,-f.s*.6,-f.s*.8,f.s*1.2,f.s*1.6,6);ctx.fill();
+    ctx.font=f.s+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#000';ctx.fillText(f.e,0,0);ctx.restore();
+  });
+  fx.parts=fx.parts.filter(function(p){return p.l>0;});
+  fx.parts.forEach(function(p){
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=120*dt;p.l-=dt*0.7;
+    ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+}
+
+/* ====== 启动 ====== */
+startGame(1,true);
+</script>
+</body></html>

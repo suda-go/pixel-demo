@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>价值观空当接龙</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:6px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+  #wrap{width:min(560px,100%);margin:0 auto}
+  #hdr{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  h3{margin:4px 0;font-size:17px}
+  .sub{font-size:12px;color:#8a6a50;margin-bottom:4px}
+  button{font:inherit;font-size:12px;border:0;border-radius:8px;padding:6px 9px;background:#ff6900;color:#fff;cursor:pointer;touch-action:manipulation}
+  button.ghost{background:#fff;color:#ff6900;border:1px solid #ffb27a}
+  button:active{transform:translateY(1px);filter:brightness(.95)}
+  #topBtns{display:flex;gap:5px}
+  #hud{display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:space-around;font-size:12px;background:#fff;border-radius:10px;padding:6px;margin-bottom:5px}
+  #hud b{color:#ff6900}
+  #vbar{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:0 0 5px}
+  .vb{background:#f1dcc8;color:#a58a72;border-radius:8px;padding:3px 1px 4px;text-align:center;font-size:9px;line-height:1.15;filter:grayscale(1);opacity:.75;transition:background .3s,opacity .3s}
+  .vb .ic{font-size:16px;display:block;margin-bottom:1px}
+  .vb.on{background:linear-gradient(#ff9a52,#ff6900);color:#fff;filter:none;opacity:1;box-shadow:0 2px 0 #c95200;font-weight:700}
+  .cap{font-size:10.5px;color:#8a6a50;line-height:1.45;margin:0 2px 5px}
+  .cap b{color:#ff6900}
+  #board{position:relative;width:100%;background:#ffe8cf;border-radius:14px;box-shadow:0 5px 0 #e0b98f;touch-action:none;overflow:hidden;--cw:44px}
+  .ph{position:absolute;border:1.5px dashed #d9b48a;border-radius:calc(var(--cw)*.1);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#c9a47c;font-size:calc(var(--cw)*.34);line-height:1.1;text-align:center;pointer-events:none}
+  .ph small{font-size:calc(var(--cw)*.22);line-height:1.15}
+  .ph.fd{background:rgba(255,255,255,.35)}
+  .ph.hint{border-color:#00a870;box-shadow:0 0 0 3px rgba(0,168,112,.5);animation:pulse .7s infinite alternate}
+  .card{position:absolute;background:#fff;border-radius:calc(var(--cw)*.1);border:1px solid #cdb9a4;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .22s ease,top .22s ease;overflow:hidden;touch-action:none;font-weight:700;cursor:pointer}
+  .noanim .card{transition:none}
+  .card.r{color:#d92d20}.card.b{color:#222}
+  .card.drag{transition:none;box-shadow:0 8px 16px rgba(0,0,0,.35)}
+  .card .hd{position:absolute;left:4%;top:1%;font-size:calc(var(--cw)*.3);line-height:1.1;white-space:nowrap;letter-spacing:-.02em}
+  .card .ct{position:absolute;left:0;right:0;top:32%;bottom:2%;display:flex;align-items:center;justify-content:center}
+  .card .bs{font-size:calc(var(--cw)*.62);line-height:1}
+  .card .fe{font-size:calc(var(--cw)*.62);line-height:1}
+  .card .mi{background:#ff6900;color:#fff;font-weight:800;font-size:calc(var(--cw)*.3);width:calc(var(--cw)*.6);height:calc(var(--cw)*.46);border-radius:calc(var(--cw)*.14);display:flex;align-items:center;justify-content:center;letter-spacing:-.04em}
+  .card.sel{outline:2px solid #ff6900;box-shadow:0 0 0 3px rgba(255,105,0,.4)}
+  .card.hint{outline:2px solid #00a870;animation:pulse .7s infinite alternate}
+  .card.shake{animation:shk .35s}
+  @keyframes pulse{from{box-shadow:0 0 0 1px rgba(0,168,112,.3)}to{box-shadow:0 0 0 5px rgba(0,168,112,.65)}}
+  @keyframes shk{0%,100%{margin-left:0}25%{margin-left:-4px}75%{margin-left:4px}}
+  #ctl{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+  #ctl button{flex:1;padding:9px 6px;font-size:13px}
+  #demo{border:2px dashed #e0a56f;border-radius:12px;padding:8px;margin:10px 0 24px;background:rgba(255,255,255,.5)}
+  #demo .t{font-size:13px;font-weight:700;margin-bottom:6px}
+  #demo .row{display:flex;flex-wrap:wrap;gap:6px}
+  #demoMsg{font-size:12px;color:#8a6a50;margin-top:6px;min-height:16px}
+  #vcard{position:fixed;left:50%;top:13%;transform:translate(-50%,-14px);width:min(330px,92vw);background:#fff;border:2px solid #ff6900;border-radius:16px;box-shadow:0 10px 30px rgba(255,105,0,.35);padding:12px 14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+  #vcard.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+  .vc-top{display:flex;align-items:center;gap:10px}
+  .vc-ic{font-size:38px;line-height:1;background:#fff1e3;border-radius:14px;padding:6px}
+  .vc-t{font-size:19px;font-weight:800;color:#ff6900}
+  .vc-s{font-size:11px;color:#8a6a50}
+  .vc-d{margin:8px 0 6px;font-size:14px;font-weight:600}
+  .vc-p{font-size:12px;color:#6a4a30;background:#fff6ec;border-radius:8px;padding:6px 8px;line-height:1.5}
+  #modal{position:fixed;inset:0;background:rgba(40,20,0,.5);z-index:100;display:none;align-items:center;justify-content:center;padding:10px}
+  #modal.show{display:flex}
+  #mbox{background:#fff;border-radius:16px;width:min(400px,100%);max-height:92vh;overflow:auto;padding:14px;user-select:text;-webkit-user-select:text}
+  #mbox h2{margin:0 0 4px;text-align:center;color:#ff6900;font-size:21px}
+  .ttl{text-align:center;font-size:15px;font-weight:800;background:linear-gradient(90deg,#ff9a52,#ff6900);color:#fff;border-radius:20px;padding:5px 10px;margin:6px 0}
+  .stg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 0}
+  .stg div{background:#fff6ec;border-radius:8px;text-align:center;padding:5px 2px;font-size:11px;color:#8a6a50}
+  .stg b{display:block;font-size:16px;color:#ff6900}
+  .rv{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px dashed #f0d9c2;font-size:12px}
+  .rv .ri{font-size:22px}.rv small{color:#8a6a50}.rv .rp{margin-left:auto;font-size:11px;color:#c26a1c;text-align:right}
+  .mbtn{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .mbtn button{flex:1;padding:9px 6px}
+  #ginp{width:100%;font-size:18px;padding:8px;border:1.5px solid #ffb27a;border-radius:8px;margin:8px 0}
+  #fx{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+  #toast{position:fixed;left:50%;bottom:8%;transform:translateX(-50%);background:rgba(40,20,0,.85);color:#fff;font-size:13px;padding:7px 14px;border-radius:18px;z-index:120;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+</style></head>
+<body>
+<div id="wrap">
+  <div id="hdr"><h3>🎯 价值观空当接龙</h3>
+    <div id="topBtns"><button class="ghost" id="bNew">换一局</button><button class="ghost" id="bNum">输入牌局号</button><button class="ghost" id="bMute">🔊</button></div></div>
+  <div class="sub" id="gameInfo"></div>
+  <div id="hud"></div>
+  <div id="vbar"></div>
+  <div class="cap"><b>🙋 同事援手</b>(左上 4 个空当)· 共创共识:卡住时可以请同事帮忙,但别全占满。右上 4 根<b>价值观柱</b>固定对应花色:♥→柱1、♠→柱2、♦→柱3、♣→柱4;某柱收到 6 点亮第一条价值观,收到 K 点亮第二条。</div>
+  <div id="board"></div>
+  <div id="ctl"><button id="bUndo">↩ 退一步(坚韧乐观)</button><button id="bHint">💡 问问同事</button><button id="bAuto">⚡ 自动收牌</button></div>
+  <div id="demo"><div class="t">🛠 演示模式</div>
+    <div class="row"><button id="bStep">🤖 自动走一步</button><button id="bSolve">▶ 自动解</button><button id="bFinish">🏁 自动通关</button><button id="bDirect">⚡ 直接看结算</button><button id="bStop" class="ghost">⏹ 停止</button></div>
+    <div id="demoMsg">求解器会为当前牌局求出真实解并逐步播放。</div></div>
+</div>
+<div id="vcard"></div>
+<div id="modal"><div id="mbox"></div></div>
+<canvas id="fx"></canvas>
+<div id="toast"></div>
+<script>
+//#CORE-START
+var SUITCH=['♣','♦','♥','♠'];
+var RANKCH=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+function rk(c){return c>>2}
+function su(c){return c&3}
+function isRed(c){var s=c&3;return s===1||s===2}
+// Microsoft FreeCell 经典发牌
+function msDeal(n){
+  var seed=n,deck=[],i,out=[],cnt=52;
+  for(i=0;i<52;i++)deck.push(i);
+  for(i=0;i<52;i++){
+    seed=(seed*214013+2531011)%4294967296;
+    var r=Math.floor(seed/65536)&0x7fff;
+    var p=r%cnt;
+    out.push(deck[p]);deck[p]=deck[--cnt];
+  }
+  var cols=[[],[],[],[],[],[],[],[]];
+  for(i=0;i<52;i++)cols[i%8].push(out[i]);
+  return cols;
+}
+function newState(n){return {cols:msDeal(n),cells:[-1,-1,-1,-1],found:[0,0,0,0]}}
+function cloneState(s){return {cols:s.cols.map(function(c){return c.slice()}),cells:s.cells.slice(),found:s.found.slice()}}
+function canStack(a,b){return rk(a)+1===rk(b)&&isRed(a)!==isRed(b)}
+function freeCells(s){var n=0;for(var i=0;i<4;i++)if(s.cells[i]<0)n++;return n}
+function emptyCols(s){var n=0;for(var i=0;i<8;i++)if(s.cols[i].length===0)n++;return n}
+function foundCount(s){return s.found[0]+s.found[1]+s.found[2]+s.found[3]}
+// 超级移动上限:(空当数+1)*2^(空列数);移到空列时空列数减 1
+function maxMoveCount(s,toEmpty){var k=emptyCols(s);if(toEmpty&&k>0)k--;return (freeCells(s)+1)*Math.pow(2,k)}
+function seqLen(col){var n=col.length?1:0;for(var i=col.length-1;i>0;i--){if(canStack(col[i],col[i-1]))n++;else break}return n}
+// m={fk:'col'|'cell',fi,n,tk:'col'|'cell'|'found',ti}  返回被移动的牌数组,非法返回 null
+function checkMove(s,m){
+  var cards,i;
+  if(m.fk==='col'){
+    var col=s.cols[m.fi];
+    if(!col||!(m.n>=1)||m.n>col.length)return null;
+    cards=col.slice(col.length-m.n);
+    for(i=0;i<cards.length-1;i++)if(!canStack(cards[i+1],cards[i]))return null;
+  }else if(m.fk==='cell'){
+    if(!(m.fi>=0&&m.fi<4)||s.cells[m.fi]<0||(m.n&&m.n!==1))return null;
+    cards=[s.cells[m.fi]];
+  }else return null;
+  var c0=cards[0];
+  if(m.tk==='found'){
+    if(cards.length!==1||s.found[su(c0)]!==rk(c0))return null;
+    return cards;
+  }
+  if(m.tk==='cell'){
+    if(cards.length!==1||m.fk==='cell')return null;
+    if(m.ti>=0){if(m.ti>3||s.cells[m.ti]>=0)return null}
+    else if(s.cells.indexOf(-1)<0)return null;
+    return cards;
+  }
+  if(m.tk==='col'){
+    var t=s.cols[m.ti];
+    if(!t)return null;
+    if(m.fk==='col'&&m.fi===m.ti)return null;
+    var empty=t.length===0;
+    if(!empty&&!canStack(c0,t[t.length-1]))return null;
+    if(cards.length>maxMoveCount(s,empty))return null;
+    return cards;
+  }
+  return null;
+}
+function doMove(s,m){
+  var cards=checkMove(s,m);
+  if(!cards)return false;
+  if(m.fk==='col')s.cols[m.fi].length-=m.n;else s.cells[m.fi]=-1;
+  if(m.tk==='found'){s.found[su(cards[0])]++}
+  else if(m.tk==='cell'){if(!(m.ti>=0))m.ti=s.cells.indexOf(-1);s.cells[m.ti]=cards[0]}
+  else{for(var i=0;i<cards.length;i++)s.cols[m.ti].push(cards[i])}
+  return true;
+}
+// 经典安全收牌:A、2 总是安全;其余需异色两花色已收到 r-1
+function isSafe(s,c){var r=rk(c);if(r<=1)return true;var a=isRed(c)?[0,3]:[1,2];return s.found[a[0]]>=r&&s.found[a[1]]>=r}
+function nextSafeMove(s){
+  var i,c;
+  for(i=0;i<8;i++){var col=s.cols[i];if(!col.length)continue;c=col[col.length-1];
+    if(s.found[su(c)]===rk(c)&&isSafe(s,c))return {fk:'col',fi:i,n:1,tk:'found',ti:su(c)}}
+  for(i=0;i<4;i++){c=s.cells[i];if(c>=0&&s.found[su(c)]===rk(c)&&isSafe(s,c))return {fk:'cell',fi:i,n:1,tk:'found',ti:su(c)}}
+  return null;
+}
+function dailyNumber(d){
+  d=d||new Date();
+  var days=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+  var n=((days*7919)%32000)+1;
+  if(n===11982)n=11983;
+  return n;
+}
+// ---------- 求解器(带启发式的最佳优先搜索,单张移动 + 安全自动收牌) ----------
+var CH=[];for(var ci=0;ci<52;ci++)CH.push(String.fromCharCode(48+ci));
+function solverAuto(s,mvs){
+  var again=true,i,c,col;
+  while(again){
+    again=false;
+    for(i=0;i<8;i++){col=s.cols[i];if(!col.length)continue;c=col[col.length-1];
+      if(s.found[su(c)]===rk(c)&&isSafe(s,c)){s.cols[i]=col.slice(0,-1);s.found[su(c)]++;mvs.push({fk:'col',fi:i,n:1,tk:'found',ti:su(c)});again=true;break}}
+    if(again)continue;
+    for(i=0;i<4;i++){c=s.cells[i];
+      if(c>=0&&s.found[su(c)]===rk(c)&&isSafe(s,c)){s.cells[i]=-1;s.found[su(c)]++;mvs.push({fk:'cell',fi:i,n:1,tk:'found',ti:su(c)});again=true;break}}
+  }
+}
+function skey(s){
+  var a=[],i,j,t,col;
+  for(i=0;i<8;i++){col=s.cols[i];t='';for(j=0;j<col.length;j++)t+=CH[col[j]];a.push(t)}
+  a.sort();
+  var cl=[];for(i=0;i<4;i++)if(s.cells[i]>=0)cl.push(CH[s.cells[i]]);
+  cl.sort();
+  return a.join('|')+'#'+cl.join('')+'#'+String.fromCharCode(48+s.found[0],48+s.found[1],48+s.found[2],48+s.found[3]);
+}
+var HW={blk:3,above:5,fc:10,cell:2};
+function heur(s){
+  var fc=foundCount(s),h=HW.fc*(52-fc),i,j,col,L,mn,c,r;
+  for(i=0;i<8;i++){
+    col=s.cols[i];L=col.length;mn=99;
+    for(j=0;j<L;j++){
+      c=col[j];r=rk(c);
+      if(r>mn)h+=HW.blk;else mn=r;
+      if(s.found[su(c)]===r)h+=HW.above*(L-1-j);
+    }
+  }
+  for(i=0;i<4;i++)if(s.cells[i]>=0)h+=HW.cell;
+  return h;
+}
+function Solver(st0,maxNodes,gw){
+  this.max=maxNodes||100000;this.gw=gw==null?0.5:gw;
+  this.heap=[];this.seen=new Set();this.nodes=0;this.sol=null;this.done=false;this.fail=false;
+  var s=cloneState(st0),mvs=[];
+  solverAuto(s,mvs);
+  var root={s:s,g:0,par:null,mvs:mvs,f:0};
+  this.seen.add(skey(s));
+  if(foundCount(s)===52){this.sol=mvs;this.done=true;return}
+  root.f=heur(s);
+  this.push(root);
+}
+Solver.prototype.push=function(n){
+  var h=this.heap,i=h.length;h.push(n);
+  while(i>0){var p=(i-1)>>1;if(h[p].f<=n.f)break;h[i]=h[p];i=p}
+  h[i]=n;
+};
+Solver.prototype.pop=function(){
+  var h=this.heap,top0=h[0],last=h.pop();
+  if(h.length){
+    var i=0,n=h.length;
+    for(;;){var l=2*i+1;if(l>=n)break;var r=l+1,m=(r<n&&h[r].f<h[l].f)?r:l;if(h[m].f>=last.f)break;h[i]=h[m];i=m}
+    h[i]=last;
+  }
+  return top0;
+};
+Solver.prototype.path=function(nd){
+  var parts=[];
+  while(nd){parts.push(nd.mvs);nd=nd.par}
+  parts.reverse();
+  return [].concat.apply([],parts);
+};
+Solver.prototype.child=function(nd,m){
+  var s=nd.s,ns={cols:s.cols.slice(),cells:s.cells.slice(),found:s.found.slice()},c;
+  if(m.fk==='col'){var col=s.cols[m.fi];c=col[col.length-1];ns.cols[m.fi]=col.slice(0,-1)}
+  else{c=s.cells[m.fi];ns.cells[m.fi]=-1}
+  if(m.tk==='found')ns.found[su(c)]++;
+  else if(m.tk==='cell')ns.cells[m.ti]=c;
+  else ns.cols[m.ti]=ns.cols[m.ti].concat([c]);
+  var mvs=[m];
+  solverAuto(ns,mvs);
+  var k=skey(ns);
+  if(this.seen.has(k))return;
+  this.seen.add(k);
+  var nn={s:ns,g:nd.g+1,par:nd,mvs:mvs,f:0};
+  if(foundCount(ns)===52){this.sol=this.path(nn);return}
+  nn.f=heur(ns)+this.gw*nn.g;
+  this.push(nn);
+};
+Solver.prototype.expand=function(nd){
+  var s=nd.s,cols=s.cols,i,j,k,c,col,L,t;
+  var fcell=s.cells.indexOf(-1),ecol=-1;
+  for(i=0;i<8;i++)if(cols[i].length===0){ecol=i;break}
+  for(i=0;i<8&&!this.sol;i++){
+    col=cols[i];L=col.length;if(!L)continue;c=col[L-1];
+    if(s.found[su(c)]===rk(c))this.child(nd,{fk:'col',fi:i,n:1,tk:'found',ti:su(c)});
+    for(j=0;j<8;j++){if(j===i)continue;t=cols[j];
+      if(t.length&&canStack(c,t[t.length-1]))this.child(nd,{fk:'col',fi:i,n:1,tk:'col',ti:j})}
+    if(ecol>=0&&L>1)this.child(nd,{fk:'col',fi:i,n:1,tk:'col',ti:ecol});
+    if(fcell>=0)this.child(nd,{fk:'col',fi:i,n:1,tk:'cell',ti:fcell});
+  }
+  for(k=0;k<4&&!this.sol;k++){
+    c=s.cells[k];if(c<0)continue;
+    if(s.found[su(c)]===rk(c))this.child(nd,{fk:'cell',fi:k,n:1,tk:'found',ti:su(c)});
+    for(j=0;j<8;j++){t=cols[j];
+      if(t.length&&canStack(c,t[t.length-1]))this.child(nd,{fk:'cell',fi:k,n:1,tk:'col',ti:j})}
+    if(ecol>=0)this.child(nd,{fk:'cell',fi:k,n:1,tk:'col',ti:ecol});
+  }
+};
+Solver.prototype.run=function(budgetNodes,ms){
+  if(this.done)return;
+  var t0=Date.now(),n0=this.nodes;
+  while(this.heap.length&&!this.sol){
+    if(this.nodes>=this.max){this.done=true;this.fail=true;return}
+    if(this.nodes-n0>=budgetNodes)return;
+    if((this.nodes&31)===0&&Date.now()-t0>ms)return;
+    var nd=this.pop();this.nodes++;
+    this.expand(nd);
+  }
+  this.done=true;
+  if(!this.sol)this.fail=true;
+};
+function solveSync(st,maxNodes,gw){
+  var sv=new Solver(st,maxNodes,gw);
+  while(!sv.done)sv.run(2000,1e9);
+  return sv.sol?{moves:sv.sol,nodes:sv.nodes}:null;
+}
+//#CORE-END
+
+// ================= 数据 =================
+var VALS=[
+ {n:'和用户交朋友',ic:'🎧',pe:'💬',pn:'小米社区',d:'真诚对待用户,才能赢得信任',pd:'米粉和工程师面对面交流,用户的建议一条条变成产品的改进。'},
+ {n:'工程师思维',ic:'📊',pe:'📷',pn:'手机影像',d:'技术为本,敢于探索',pd:'一次次打磨成像细节,让每张照片更接近眼睛看到的样子。'},
+ {n:'主人翁精神',ic:'🙋',pe:'🤖',pn:'扫地机器人',d:'不让事情掉在地上',pd:'家里的每个角落都认真扫一遍,不让灰尘和事情掉在地上。'},
+ {n:'信任第一',ic:'🤝',pe:'📶',pn:'小米路由器',d:'坦诚沟通,事情都摆在桌面上说',pd:'网络状态一目了然,稳不稳都摆在桌面上。'},
+ {n:'共创共识',ic:'💡',pe:'🏠',pn:'米家互联',d:'决策之后,坚定执行',pd:'设备之间说好了联动,就坚定地一起执行。'},
+ {n:'结果导向',ic:'🎯',pe:'⌚',pn:'小米手环',d:'凭数据发言,拿结果说话',pd:'用每天的数据说话,努力的成果看得见。'},
+ {n:'坚韧乐观',ic:'💪',pe:'🚗',pn:'小米汽车',d:'永远相信美好的事情即将发生',pd:'路再长也相信终点,一步一步稳稳向前。'},
+ {n:'持续成长',ic:'🌱',pe:'🔊',pn:'小爱同学',d:'追求极致,成为更优秀的自己',pd:'越用越懂你,一次比一次更聪明。'}
+];
+var PO=[2,3,1,0];          // 价值观柱 → 花色:柱1♥ 柱2♠ 柱3♦ 柱4♣
+var PI=[3,2,0,1];          // 花色 → 价值观柱
+var FACE=['⌚','🔊','📱'];  // J=手环 Q=小爱 K=手机
+
+// ================= 全局状态 =================
+var G=null,Mx=null,demo={busy:false,timer:null,solver:null};
+var vq=[],vcShowing=false,vcTimer=null,toastTimer=null,fxTimer=null;
+var boardEl=document.getElementById('board'),cardEls=[],phs={cell:[],fd:[],col:[]};
+var AC=null,muted=false;
+var SOLVE_NODES=120000,SOLVE_MS=4000,SOLVE_GW=1;
+
+// ================= 音效 =================
+function ensureAudio(){
+  try{if(!AC){var AX=window.AudioContext||window.webkitAudioContext;if(AX)AC=new AX()}
+    if(AC&&AC.state==='suspended')AC.resume()}catch(e){}
+  return AC;
+}
+function tone(f,d,type,vol,delay){
+  if(muted||!AC)return;
+  try{
+    var t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.12,t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+0.03);
+  }catch(e){}
+}
+function sfx(k){
+  if(k==='place'){tone(300,0.07,'triangle',0.14)}
+  else if(k==='collect'){tone(660,0.09,'sine',0.14);tone(990,0.12,'sine',0.12,0.07)}
+  else if(k==='click'){tone(520,0.04,'square',0.05)}
+  else if(k==='bad'){tone(120,0.14,'sawtooth',0.08)}
+  else if(k==='light'){[523,659,784,1047].forEach(function(f,i){tone(f,0.18,'sine',0.13,i*0.09)})}
+  else if(k==='win'){[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.25,'triangle',0.15,i*0.13)})}
+}
+
+// ================= 工具 =================
+function $(id){return document.getElementById(id)}
+function fmtTime(ms){var s=Math.floor(ms/1000);return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2)}
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show')},1800)}
+function demoMsg(t){$('demoMsg').textContent=t}
+function showModal(html){$('mbox').innerHTML=html;$('modal').classList.add('show')}
+function hideModal(){$('modal').classList.remove('show')}
+function elapsedMs(){if(G.over)return G.final;return G.t0?Date.now()-G.t0:0}
+function stKey(s){return JSON.stringify(s)}
+
+// ================= 渲染 =================
+function cardHTML(c){
+  var r=rk(c),s=su(c),sc=SUITCH[s],ctr;
+  if(r===0)ctr='<div class="mi">mi</div>';
+  else if(r>=10)ctr='<span class="fe">'+FACE[r-10]+'</span>';
+  else ctr='<span class="bs">'+sc+'</span>';
+  return '<div class="hd">'+RANKCH[r]+sc+'</div><div class="ct">'+ctr+'</div>';
+}
+function initBoard(){
+  var i,el;
+  for(i=0;i<8;i++){el=document.createElement('div');el.className='ph';boardEl.appendChild(el);phs.col[i]=el}
+  for(i=0;i<4;i++){el=document.createElement('div');el.className='ph';el.innerHTML='🙋<small>同事援手</small>';boardEl.appendChild(el);phs.cell[i]=el}
+  for(i=0;i<4;i++){
+    el=document.createElement('div');el.className='ph fd';
+    var p=i,s=PO[p];
+    el.innerHTML='<span style="color:'+(s===1||s===2?'#e9806f':'#8a7a6a')+'">'+SUITCH[s]+'</span><small>柱'+(p+1)+'<br>'+VALS[2*p].ic+VALS[2*p+1].ic+'</small>';
+    boardEl.appendChild(el);phs.fd[i]=el;
+  }
+  for(i=0;i<52;i++){
+    el=document.createElement('div');el.className='card '+(isRed(i)?'r':'b');el.dataset.c=i;el.innerHTML=cardHTML(i);
+    boardEl.appendChild(el);cardEls[i]=el;
+  }
+}
+function metrics(){
+  var W=boardEl.clientWidth||360,gap=Math.max(3,Math.round(W*0.012));
+  var cw=(W-gap*9)/8,ch=cw*1.42,colTop=ch+gap*3,Hc=ch*5.2;
+  return {W:W,gap:gap,cw:cw,ch:ch,colTop:colTop,Hc:Hc,H:colTop+Hc+gap*2};
+}
+function setBox(el,x,y,w,h){el.style.left=x+'px';el.style.top=y+'px';el.style.width=w+'px';el.style.height=h+'px'}
+function render(){
+  if(!G)return;
+  Mx=metrics();
+  var M=Mx,s=G.st,i,j,c;
+  boardEl.style.height=M.H+'px';boardEl.style.setProperty('--cw',M.cw+'px');
+  function X(k){return M.gap+k*(M.cw+M.gap)}
+  for(i=0;i<8;i++)setBox(phs.col[i],X(i),M.colTop,M.cw,M.ch);
+  for(i=0;i<4;i++){setBox(phs.cell[i],X(i),M.gap,M.cw,M.ch);setBox(phs.fd[i],X(4+i),M.gap,M.cw,M.ch)}
+  var pos=new Array(52);
+  for(i=0;i<8;i++){
+    var col=s.cols[i],L=col.length;
+    var dy=Math.min(M.ch*0.3,(M.Hc-M.ch)/Math.max(1,L-1));
+    for(j=0;j<L;j++)pos[col[j]]={x:X(i),y:M.colTop+j*dy,z:10+j};
+  }
+  for(i=0;i<4;i++)if(s.cells[i]>=0)pos[s.cells[i]]={x:X(i),y:M.gap,z:5};
+  for(i=0;i<4;i++)for(j=0;j<s.found[i];j++)pos[j*4+i]={x:X(4+PI[i]),y:M.gap,z:j+1};
+  var selSet={},hintSet={};
+  if(G.sel){var sc=G.st.cols[G.sel.fi];
+    if(G.sel.fk==='col')for(j=sc.length-G.sel.n;j<sc.length;j++)selSet[sc[j]]=1;
+    else selSet[G.st.cells[G.sel.fi]]=1}
+  if(G.hint)G.hint.cards.forEach(function(x){hintSet[x]=1});
+  for(c=0;c<52;c++){
+    var p=pos[c],el=cardEls[c];
+    if(!p){el.style.display='none';continue}
+    el.style.display='';setBox(el,p.x,p.y,M.cw,M.ch);el.style.zIndex=p.z;
+    el.classList.toggle('sel',!!selSet[c]);el.classList.toggle('hint',!!hintSet[c]);
+  }
+  phs.cell.forEach(function(e,k){e.classList.toggle('hint',!!(G.hint&&G.hint.ph==='cell'+k))});
+  phs.fd.forEach(function(e,k){e.classList.toggle('hint',!!(G.hint&&G.hint.ph==='fd'+k))});
+  phs.col.forEach(function(e,k){e.classList.toggle('hint',!!(G.hint&&G.hint.ph==='col'+k))});
+}
+function updVbar(){
+  var h='',n=0;
+  VALS.forEach(function(v,i){if(G.lit[i])n++;h+='<div class="vb'+(G.lit[i]?' on':'')+'"><span class="ic">'+v.ic+'</span>'+v.n+'</div>'});
+  $('vbar').innerHTML=h;G.litN=n;
+}
+function getBest(){try{return JSON.parse(localStorage.getItem('fc_best_v1')||'null')}catch(e){return null}}
+function updHud(){
+  if(!G)return;
+  var b=getBest();
+  $('hud').innerHTML='<span>步数 <b id="hSteps">'+G.steps+'</b></span><span>用时 <b>'+fmtTime(elapsedMs())+'</b></span><span>撤销 <b>'+G.undos+'</b></span><span>空当占用 <b>'+(4-freeCells(G.st))+'</b>/最多 <b>'+G.maxCells+'</b></span><span>价值观 <b id="hLit">'+(G.litN||0)+'/8</b></span>'+(b?'<span>🏆 '+fmtTime(b.time)+' · '+b.steps+'步</span>':'');
+}
+function updInfo(){
+  var d=dailyNumber();
+  $('gameInfo').textContent=(G.n===d?'今日牌局 #'+d+' · 全公司同一局':'自选牌局 #'+G.n+'(今日牌局 #'+d+')');
+}
+
+// ================= 游戏流程 =================
+function startGame(n){
+  stopDemo(true);hideModal();clearTimeout(vcTimer);vq=[];vcShowing=false;$('vcard').classList.remove('show');
+  clearInterval(fxTimer);$('fx').getContext('2d').clearRect(0,0,$('fx').width,$('fx').height);
+  document.body.removeAttribute('data-win');
+  G={n:n,st:newState(n),undo:[],steps:0,undos:0,hints:0,maxCells:0,t0:0,final:0,over:false,
+     lit:[0,0,0,0,0,0,0,0],litN:0,sel:null,hint:null,demo:0,best:false,hintCache:null};
+  updInfo();updVbar();
+  boardEl.classList.add('noanim');render();void boardEl.offsetHeight;boardEl.classList.remove('noanim');
+  updHud();demoMsg('求解器会为当前牌局求出真实解并逐步播放。');
+}
+function randomGame(){
+  var n;do{n=1+Math.floor(Math.random()*32000)}while(n===11982||(G&&n===G.n));
+  return n;
+}
+function locate(c){
+  var s=G.st,i,j;
+  for(i=0;i<8;i++){j=s.cols[i].indexOf(c);if(j>=0)return {k:'col',i:i,j:j}}
+  j=s.cells.indexOf(c);if(j>=0)return {k:'cell',i:j};
+  return {k:'found'};
+}
+function clearHint(){G.hint=null}
+function performMove(m){
+  if(G.over)return false;
+  var cards=checkMove(G.st,m);
+  if(!cards)return false;
+  var snap={st:cloneState(G.st),steps:G.steps};
+  var toFound=m.tk==='found';
+  doMove(G.st,m);
+  G.undo.push(snap);G.steps++;if(!G.t0)G.t0=Date.now();
+  var used=4-freeCells(G.st);if(used>G.maxCells)G.maxCells=used;
+  G.sel=null;G.hint=null;
+  if(toFound){sfx('collect');checkLight(cards[0])}else sfx('place');
+  render();updHud();checkWin();
+  return true;
+}
+function checkLight(c){
+  var s=su(c),p=PI[s],cnt=G.st.found[s];
+  if(cnt>=6&&!G.lit[2*p])lightValue(2*p);
+  if(cnt>=13&&!G.lit[2*p+1])lightValue(2*p+1);
+}
+function lightValue(v){
+  G.lit[v]=1;updVbar();sfx('light');queueVcard(v);
+}
+function queueVcard(v){vq.push(v);if(!vcShowing)nextVcard()}
+function nextVcard(){
+  if(!vq.length){vcShowing=false;return}
+  var v=vq.shift(),d=VALS[v];vcShowing=true;
+  $('vcard').innerHTML='<div class="vc-top"><span class="vc-ic">'+d.ic+'</span><div><div class="vc-t">'+d.n+'</div><div class="vc-s">第 '+(v+1)+' 条价值观 · 已点亮 ✨</div></div></div><div class="vc-d">'+d.d+'</div><div class="vc-p"><b>'+d.pe+' '+d.pn+'</b>:'+d.pd+'</div>';
+  $('vcard').classList.add('show');
+  clearTimeout(vcTimer);vcTimer=setTimeout(hideVcard,vq.length?900:1500);
+}
+function hideVcard(){
+  clearTimeout(vcTimer);$('vcard').classList.remove('show');
+  if(vq.length){vcTimer=setTimeout(nextVcard,200)}else vcShowing=false;
+}
+function undoMove(){
+  if(!G||G.over||demo.busy)return;
+  if(!G.undo.length){toast('没有可以退回的步骤');return}
+  var sn=G.undo.pop();G.st=sn.st;G.steps=sn.steps;G.undos++;G.sel=null;G.hint=null;
+  sfx('click');render();updHud();
+}
+function checkWin(){
+  if(G.over||foundCount(G.st)!==52)return;
+  G.over=true;G.final=G.t0?Date.now()-G.t0:0;G.sel=null;G.hint=null;
+  document.body.setAttribute('data-win','1');
+  for(var v=0;v<8;v++)if(!G.lit[v]){G.lit[v]=1}
+  updVbar();updHud();
+  vq=[];
+  if(!G.demo){
+    var b=getBest();
+    if(!b||G.final<b.time||(G.final===b.time&&G.steps<b.steps)){
+      G.best=true;try{localStorage.setItem('fc_best_v1',JSON.stringify({time:G.final,steps:G.steps,n:G.n}))}catch(e){}
+    }
+  }
+  sfx('win');startFly();
+  setTimeout(showResult,1800);
+}
+function calcTitle(){
+  if(G.demo)return '🤖 演示模式完成';
+  if(G.maxCells===0)return '🛠 独立解题(工程师思维)';
+  if(G.undos>=5)return '💪 屡败屡战(坚韧乐观)';
+  if(G.hints>=3||G.maxCells>=4)return '🙋 团队协作(共创共识)';
+  if(G.hints===0&&G.maxCells<=2)return '🎯 稳准狠(结果导向)';
+  return '🌱 稳步前进(持续成长)';
+}
+function demoLabel(){return G.demo===1?'演示模式完成(求解器自动通关)':G.demo===2?'演示模式完成(演示作弊兜底)':'演示模式完成(直接结算)'}
+function showResult(){
+  var b=getBest();
+  var vh=VALS.map(function(v,i){return '<div class="rv"><span class="ri">'+v.ic+'</span><div><b>'+(i+1)+' '+v.n+'</b><br><small>'+v.d+'</small></div><span class="rp">'+v.pe+'<br>'+v.pn+'</span></div>'}).join('');
+  showModal('<h2>🎉 通关成功</h2><div style="text-align:center;font-size:12px;color:#8a6a50">牌局 #'+G.n+(G.demo?' · '+demoLabel():'')+'</div>'
+   +'<div class="ttl">'+calcTitle()+'</div>'
+   +'<div class="stg"><div><b>'+G.steps+'</b>步数</div><div><b>'+fmtTime(G.final)+'</b>用时</div><div><b>'+G.undos+'</b>撤销</div><div><b>'+G.hints+'</b>提示</div><div><b>'+G.maxCells+'</b>最多占用空当</div><div><b>8/8</b>价值观点亮</div></div>'
+   +(G.best?'<div style="text-align:center;color:#ff6900;font-weight:700;font-size:13px">🏆 新的最好成绩!</div>':(b&&!G.demo?'<div style="text-align:center;color:#8a6a50;font-size:12px">最好成绩:'+fmtTime(b.time)+' · '+b.steps+' 步</div>':''))
+   +'<div style="margin-top:6px;font-weight:700;font-size:13px">8 条价值观全部点亮</div>'+vh
+   +'<div class="mbtn"><button id="mPoster">⬇ 下载战报海报</button><button id="mAgain" class="ghost">换一局</button><button id="mClose" class="ghost">关闭</button></div>');
+  $('mPoster').onclick=downloadPoster;
+  $('mAgain').onclick=function(){startGame(randomGame())};
+  $('mClose').onclick=hideModal;
+}
+
+// ================= 输入 =================
+function hitTarget(x,y){
+  var M=Mx,slot=Math.max(0,Math.min(7,Math.floor(x/(M.W/8))));
+  if(y<M.colTop-M.gap){return slot<4?{tk:'cell',ti:slot}:{tk:'found',ti:0}}
+  return {tk:'col',ti:slot};
+}
+function canSelect(loc){
+  if(loc.k==='cell')return true;
+  if(loc.k==='col'){var col=G.st.cols[loc.i];return col.length-loc.j<=seqLen(col)}
+  return false;
+}
+function selFromLoc(loc){
+  if(loc.k==='cell')return {fk:'cell',fi:loc.i,n:1};
+  return {fk:'col',fi:loc.i,n:G.st.cols[loc.i].length-loc.j};
+}
+function sameSel(sel,loc){
+  if(sel.fk!==loc.k||sel.fi!==loc.i)return false;
+  return loc.k==='cell'||loc.j===G.st.cols[loc.i].length-sel.n;
+}
+function shake(cs){cs.forEach(function(c){var e=cardEls[c];e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');setTimeout(function(){e.classList.remove('shake')},400)})}
+function selCards(sel){return sel.fk==='col'?G.st.cols[sel.fi].slice(-sel.n):[G.st.cells[sel.fi]]}
+function bestMove(sel){
+  var s=G.st,j,m;
+  if(sel.n===1){m={fk:sel.fk,fi:sel.fi,n:1,tk:'found',ti:0};if(checkMove(s,m))return m}
+  for(j=0;j<8;j++){if(s.cols[j].length===0)continue;m={fk:sel.fk,fi:sel.fi,n:sel.n,tk:'col',ti:j};if(checkMove(s,m))return m}
+  if(sel.n===1&&sel.fk==='col'){m={fk:'col',fi:sel.fi,n:1,tk:'cell',ti:-1};if(checkMove(s,m))return m}
+  for(j=0;j<8;j++){if(s.cols[j].length!==0)continue;m={fk:sel.fk,fi:sel.fi,n:sel.n,tk:'col',ti:j};
+    if(sel.fk==='col'&&s.cols[sel.fi].length===sel.n)continue;if(checkMove(s,m))return m}
+  return null;
+}
+function autoMoveSel(sel){
+  var m=bestMove(sel);
+  if(m)performMove(m);
+  else{shake(selCards(sel));sfx('bad');G.sel=null;render()}
+}
+function onTap(c,p){
+  if(G.over)return;
+  var loc=c>=0?locate(c):null,tgt,sel=G.sel;
+  if(loc){tgt=loc.k==='col'?{tk:'col',ti:loc.i}:loc.k==='cell'?{tk:'cell',ti:loc.i}:{tk:'found',ti:0}}
+  else tgt=hitTarget(p.x,p.y);
+  if(sel){
+    if(loc&&sameSel(sel,loc)){autoMoveSel(sel);return}
+    var m={fk:sel.fk,fi:sel.fi,n:sel.n,tk:tgt.tk,ti:tgt.ti};
+    if(performMove(m))return;
+    if(loc&&canSelect(loc)){G.sel=selFromLoc(loc);sfx('click');render();return}
+    shake(selCards(sel));sfx('bad');G.sel=null;render();return;
+  }
+  if(loc){
+    if(canSelect(loc)){G.sel=selFromLoc(loc);G.hint=null;sfx('click');render()}
+    else if(loc.k!=='found'){shake([c]);sfx('bad')}
+  }
+}
+var dr=null;
+function relPos(ev){var r=boardEl.getBoundingClientRect();return {x:ev.clientX-r.left,y:ev.clientY-r.top}}
+function onDown(ev){
+  ensureAudio();
+  if(!G||G.over||demo.busy)return;
+  var el=ev.target.closest?ev.target.closest('.card'):null;
+  var c=el?parseInt(el.dataset.c,10):-1,p=relPos(ev);
+  dr={c:c,sx:ev.clientX,sy:ev.clientY,moved:false,src:null,els:[],base:[]};
+  if(c>=0){var loc=locate(c);if(loc.k!=='found'&&canSelect(loc))dr.src=selFromLoc(loc)}
+  dr.p=p;
+}
+function onMove(ev){
+  if(!dr)return;
+  var dx=ev.clientX-dr.sx,dy=ev.clientY-dr.sy;
+  if(!dr.moved){
+    if(Math.abs(dx)+Math.abs(dy)<9||!dr.src)return;
+    dr.moved=true;G.sel=null;
+    var cs=selCards(dr.src);
+    dr.els=cs.map(function(c){return cardEls[c]});
+    dr.base=dr.els.map(function(e){return {x:parseFloat(e.style.left),y:parseFloat(e.style.top)}});
+    dr.els.forEach(function(e,i){e.classList.add('drag');e.style.zIndex=1000+i});
+    render();
+    dr.els.forEach(function(e,i){e.classList.add('drag');e.style.zIndex=1000+i});
+  }
+  dr.els.forEach(function(e,i){e.style.left=(dr.base[i].x+dx)+'px';e.style.top=(dr.base[i].y+dy)+'px'});
+  ev.preventDefault();
+}
+function onUp(ev){
+  if(!dr)return;
+  var d=dr;dr=null;
+  if(d.moved){
+    d.els.forEach(function(e){e.classList.remove('drag')});
+    var t=hitTarget(relPos(ev).x,relPos(ev).y);
+    var m={fk:d.src.fk,fi:d.src.fi,n:d.src.n,tk:t.tk,ti:t.ti};
+    if(!performMove(m)){sfx('bad');render()}
+  }else onTap(d.c,d.p);
+}
+
+// ================= 提示 / 求解 =================
+function runSolverAsync(sv,limitMs,cb){
+  var t0=Date.now();demo.solver=sv;
+  (function tick(){
+    if(demo.solver!==sv)return;
+    sv.run(300,20);
+    if(sv.done||Date.now()-t0>limitMs){demo.solver=null;cb(sv);return}
+    demo.timer=setTimeout(tick,0);
+  })();
+}
+function getPlan(limitMs,cb){
+  var sv=new Solver(G.st,SOLVE_NODES,SOLVE_GW);
+  runSolverAsync(sv,limitMs,function(x){cb(x.sol)});
+}
+function heuristicMove(s){
+  var best=null,bs=-1e9,i,n,j,k;
+  var srcs=[];
+  for(i=0;i<8;i++){var sl=seqLen(s.cols[i]);for(n=1;n<=sl;n++)srcs.push({fk:'col',fi:i,n:n})}
+  for(i=0;i<4;i++)if(s.cells[i]>=0)srcs.push({fk:'cell',fi:i,n:1});
+  srcs.forEach(function(sr){
+    var tgts=[{tk:'found',ti:0},{tk:'cell',ti:-1}];
+    for(j=0;j<8;j++)tgts.push({tk:'col',ti:j});
+    tgts.forEach(function(t){
+      var m={fk:sr.fk,fi:sr.fi,n:sr.n,tk:t.tk,ti:t.ti},cards=checkMove(s,m);
+      if(!cards)return;
+      var sc=0,top=null;
+      if(sr.fk==='col'){var L=s.cols[sr.fi].length;if(L-sr.n>0)top=s.cols[sr.fi][L-sr.n-1]}
+      if(t.tk==='found')sc=100+(isSafe(s,cards[0])?50:0);
+      else if(t.tk==='col'){
+        sc=s.cols[t.ti].length?20+sr.n:-5;
+        if(sr.fk==='cell')sc+=25;
+        if(sr.fk==='col'&&s.cols[sr.fi].length===sr.n)sc+=(s.cols[t.ti].length?30:-30);
+      }else sc=1;
+      if(top!==null){
+        if(s.found[su(top)]===rk(top))sc+=40;
+        else{for(k=0;k<8;k++){var tc=s.cols[k];if(k!==sr.fi&&tc.length&&canStack(top,tc[tc.length-1])){sc+=15;break}}}
+      }
+      if(sc>bs){bs=sc;best=m}
+    });
+  });
+  return best;
+}
+function computeBestMove(cb,limitMs){
+  var key=stKey(G.st);
+  if(G.hintCache&&G.hintCache.key===key){cb(G.hintCache.m);return}
+  var sv=new Solver(G.st,60000,SOLVE_GW);
+  runSolverAsync(sv,limitMs,function(x){
+    var m=x.sol&&x.sol.length?x.sol[0]:heuristicMove(G.st);
+    G.hintCache={key:key,m:m};cb(m);
+  });
+}
+function showHint(){
+  if(!G||G.over||demo.busy)return;
+  demo.busy=true;toast('同事正在看看…');
+  computeBestMove(function(m){
+    demo.busy=false;
+    if(!m){toast('好像没有可走的步骤了,试试退一步');return}
+    G.hints++;G.sel=null;
+    var cs=m.fk==='col'?G.st.cols[m.fi].slice(-m.n):[G.st.cells[m.fi]],ph=null;
+    if(m.tk==='col'){var tc=G.st.cols[m.ti];if(tc.length)cs=cs.concat([tc[tc.length-1]]);else ph='col'+m.ti}
+    else if(m.tk==='cell'){ph='cell'+(m.ti>=0?m.ti:G.st.cells.indexOf(-1))}
+    else ph='fd'+PI[su(cs[0])];
+    G.hint={m:m,cards:cs,ph:ph};render();updHud();
+    var hh=G.hint;setTimeout(function(){if(G&&G.hint===hh){G.hint=null;render()}},2600);
+  },1500);
+}
+function autoCollect(){
+  if(!G||G.over||demo.busy)return;
+  var cnt=0;demo.busy=true;
+  (function next(){
+    if(G.over){demo.busy=false;return}
+    var m=nextSafeMove(G.st);
+    if(!m){demo.busy=false;if(!cnt)toast('暂时没有可以安全收的牌');return}
+    performMove(m);cnt++;
+    demo.timer=setTimeout(next,130);
+  })();
+}
+
+// ================= 演示模式 =================
+function stopDemo(silent){
+  clearTimeout(demo.timer);demo.solver=null;demo.busy=false;
+  if(!silent)demoMsg('已停止。');
+}
+function playMoves(moves,interval,done){
+  demo.busy=true;var i=0;
+  (function next(){
+    if(!demo.busy||G.over){demo.busy=false;return}
+    if(i>=moves.length){demo.busy=false;if(done)done();return}
+    var m=moves[i++];
+    if(!performMove({fk:m.fk,fi:m.fi,n:m.n,tk:m.tk,ti:m.ti})){demo.busy=false;demoMsg('回放遇到非法步骤,已停止。');return}
+    demoMsg('自动播放中 '+i+'/'+moves.length);
+    demo.timer=setTimeout(next,interval);
+  })();
+}
+function demoStep(){
+  if(!G||G.over||demo.busy)return;
+  demo.busy=true;demoMsg('思考中…');
+  computeBestMove(function(m){
+    demo.busy=false;
+    if(!m){demoMsg('没有可走的步骤,请退一步。');return}
+    G.demo=Math.max(G.demo,1);performMove(m);demoMsg('已自动走一步。');
+  },1500);
+}
+function demoSolve(fast){
+  if(!G||G.over||demo.busy)return;
+  stopDemo(true);demo.busy=true;G.demo=Math.max(G.demo,1);demoMsg('求解器计算中…(最多 4 秒)');
+  getPlan(SOLVE_MS,function(sol){
+    demo.busy=false;
+    if(sol){
+      var iv=fast?Math.max(40,Math.min(400,Math.floor(38000/Math.max(1,sol.length)))):420;
+      demoMsg('求解成功,共 '+sol.length+' 步,开始播放…');
+      playMoves(sol,iv);
+    }else if(fast){
+      demoMsg('求解超时,切换为演示作弊:逐张送入收牌区。');
+      G.demo=2;cheatFinish();
+    }else demoMsg('求解超时,未找到解。可点「🏁 自动通关」使用演示兜底。');
+  });
+}
+function removeCard(c){
+  var s=G.st,i,j;
+  for(i=0;i<8;i++){j=s.cols[i].indexOf(c);if(j>=0){s.cols[i].splice(j,1);return}}
+  j=s.cells.indexOf(c);if(j>=0)s.cells[j]=-1;
+}
+function cheatFinish(){
+  var list=[],p,r;
+  for(p=0;p<4;p++)for(r=G.st.found[PO[p]];r<13;r++)list.push(r*4+PO[p]);
+  G.undo=[];demo.busy=true;
+  var iv=Math.max(60,Math.min(260,Math.floor(14000/Math.max(1,list.length))));
+  (function next(){
+    if(!demo.busy||G.over){demo.busy=false;return}
+    if(!list.length){demo.busy=false;checkWin();return}
+    var c=list.shift();removeCard(c);G.st.found[su(c)]++;
+    if(!G.t0)G.t0=Date.now();
+    sfx('collect');checkLight(c);render();updHud();
+    demo.timer=setTimeout(next,iv);
+  })();
+}
+function demoDirect(){
+  if(!G||G.over)return;
+  stopDemo(true);G.demo=3;
+  G.st.cols=[[],[],[],[],[],[],[],[]];G.st.cells=[-1,-1,-1,-1];G.st.found=[13,13,13,13];
+  for(var v=0;v<8;v++)G.lit[v]=1;
+  if(!G.t0)G.t0=Date.now();
+  updVbar();render();updHud();checkWin();
+}
+
+// ================= 胜利动画 =================
+function startFly(){
+  var cv=$('fx');cv.width=window.innerWidth;cv.height=window.innerHeight;
+  var ctx=cv.getContext('2d'),items=[],queue=[],r,p,rect=boardEl.getBoundingClientRect(),M=Mx;
+  for(r=12;r>=0;r--)for(p=0;p<4;p++)queue.push({c:r*4+PO[p],x:rect.left+M.gap+(4+p)*(M.cw+M.gap),y:rect.top+M.gap});
+  var last=0,lastLaunch=0,born=Date.now();
+  clearInterval(fxTimer);
+  fxTimer=setInterval(function(){
+    var now=Date.now();
+    if(now-last<14)return;last=now;
+    if(now-born>9000||(!queue.length&&!items.length)){clearInterval(fxTimer);ctx.clearRect(0,0,cv.width,cv.height);return}
+    if(queue.length&&now-lastLaunch>140){
+      var q=queue.shift();lastLaunch=now;
+      items.push({c:q.c,x:q.x,y:q.y,vx:(Math.random()<.5?-1:1)*(2+Math.random()*5),vy:-(2+Math.random()*7)});
+    }
+    items=items.filter(function(it){
+      it.vy+=0.5;it.x+=it.vx;it.y+=it.vy;
+      if(it.y+M.ch>cv.height){it.y=cv.height-M.ch;it.vy=-it.vy*0.82}
+      if(it.x<-M.cw||it.x>cv.width)return false;
+      ctx.fillStyle='#fff';ctx.strokeStyle='#cdb9a4';ctx.lineWidth=1;
+      ctx.fillRect(it.x,it.y,M.cw,M.ch);ctx.strokeRect(it.x,it.y,M.cw,M.ch);
+      ctx.fillStyle=isRed(it.c)?'#d92d20':'#222';ctx.font='bold '+Math.round(M.cw*.4)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(RANKCH[rk(it.c)]+SUITCH[su(it.c)],it.x+M.cw/2,it.y+M.ch/2);
+      return true;
+    });
+  },16);
+}
+
+// ================= 海报 =================
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function makePoster(){
+  var cv=document.createElement('canvas');cv.width=540;cv.height=800;
+  var x=cv.getContext('2d'),g=x.createLinearGradient(0,0,540,800);
+  g.addColorStop(0,'#ffb067');g.addColorStop(.5,'#ff7a1a');g.addColorStop(1,'#e84f00');
+  x.fillStyle=g;x.fillRect(0,0,540,800);
+  x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.arc(480,60,130,0,7);x.fill();x.beginPath();x.arc(40,760,110,0,7);x.fill();
+  x.textAlign='center';x.textBaseline='alphabetic';
+  x.fillStyle='#fff';x.fillRect(0,0,0,0);
+  rrect(x,215,28,110,60,16);x.fillStyle='#fff';x.fill();
+  x.fillStyle='#ff6900';x.font='800 40px sans-serif';x.fillText('mi',270,72);
+  x.fillStyle='#fff';x.font='800 34px sans-serif';x.fillText('价值观空当接龙 · 战报',270,130);
+  x.font='16px sans-serif';x.fillText('牌局 #'+G.n+(G.demo?' · '+demoLabel():''),270,158);
+  rrect(x,40,176,460,66,18);x.fillStyle='rgba(255,255,255,.95)';x.fill();
+  x.fillStyle='#d94f00';x.font='800 24px sans-serif';x.fillText(calcTitle(),270,218);
+  var st=[['步数',G.steps],['用时',fmtTime(G.final)],['撤销',G.undos],['提示',G.hints],['最多占用空当',G.maxCells]];
+  st.forEach(function(it,i){
+    var bx=40+i*93;rrect(x,bx,258,86,68,12);x.fillStyle='rgba(255,255,255,.22)';x.fill();
+    x.fillStyle='#fff';x.font='800 24px sans-serif';x.fillText(String(it[1]),bx+43,292);
+    x.font=(i===4?'11':'13')+'px sans-serif';x.fillText(it[0],bx+43,314);
+  });
+  x.font='700 17px sans-serif';x.fillStyle='#fff';x.fillText('8 条价值观 · 全部点亮',270,356);
+  VALS.forEach(function(v,i){
+    var col=i%2,row=Math.floor(i/2),bx=40+col*232,by=372+row*84;
+    rrect(x,bx,by,228,76,14);x.fillStyle='rgba(255,255,255,.95)';x.fill();
+    x.textAlign='left';x.font='30px sans-serif';x.fillStyle='#000';x.fillText(v.ic,bx+10,by+46);
+    x.fillStyle='#d94f00';x.font='800 16px sans-serif';x.fillText((i+1)+' '+v.n,bx+52,by+27);
+    x.fillStyle='#6a4a30';x.font='11px sans-serif';x.fillText(v.d.length>15?v.d.slice(0,15)+'…':v.d,bx+52,by+46);
+    x.fillStyle='#c26a1c';x.font='11px sans-serif';x.fillText(v.pe+' '+v.pn,bx+52,by+64);
+  });
+  x.textAlign='center';x.fillStyle='rgba(255,255,255,.9)';x.font='14px sans-serif';
+  x.fillText('把价值观,打成一副漂亮的牌',270,758);
+  x.fillStyle='rgba(255,255,255,.7)';x.font='12px sans-serif';x.fillText(new Date().toLocaleDateString('zh-CN'),270,780);
+  return cv;
+}
+function downloadPoster(){
+  try{
+    var cv=makePoster(),a=document.createElement('a');
+    a.href=cv.toDataURL('image/png');a.download='价值观空当接龙-战报-'+G.n+'.png';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    toast('海报已生成');
+  }catch(e){toast('海报生成失败')}
+}
+
+// ================= 绑定 =================
+function openNumModal(){
+  showModal('<h2>输入牌局号</h2><div style="text-align:center;font-size:12px;color:#8a6a50">范围 1 ~ 32000(#11982 无解)</div><input id="ginp" type="number" min="1" max="32000" placeholder="例如 1"><div class="mbtn"><button id="gOk">开始</button><button id="gNo" class="ghost">取消</button></div>');
+  $('gOk').onclick=function(){
+    var n=parseInt($('ginp').value,10);
+    if(!(n>=1&&n<=32000)){toast('请输入 1~32000 的牌局号');return}
+    if(n===11982){toast('#11982 是无解牌局,请换一个');return}
+    startGame(n);
+  };
+  $('gNo').onclick=hideModal;
+}
+function bindAll(){
+  boardEl.addEventListener('pointerdown',onDown);
+  document.addEventListener('pointermove',onMove,{passive:false});
+  document.addEventListener('pointerup',onUp);
+  document.addEventListener('pointercancel',function(){if(dr){if(dr.moved){dr.els.forEach(function(e){e.classList.remove('drag')});render()}dr=null}});
+  boardEl.addEventListener('contextmenu',function(e){e.preventDefault()});
+  $('bNew').onclick=function(){ensureAudio();startGame(randomGame())};
+  $('bNum').onclick=openNumModal;
+  $('bMute').onclick=function(){ensureAudio();muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(!muted)sfx('click')};
+  $('bUndo').onclick=undoMove;
+  $('bHint').onclick=showHint;
+  $('bAuto').onclick=autoCollect;
+  $('bStep').onclick=demoStep;
+  $('bSolve').onclick=function(){demoSolve(false)};
+  $('bFinish').onclick=function(){demoSolve(true)};
+  $('bDirect').onclick=demoDirect;
+  $('bStop').onclick=function(){stopDemo(false)};
+  $('vcard').onclick=hideVcard;
+  $('modal').addEventListener('pointerdown',function(e){if(e.target===$('modal')&&G&&G.over)hideModal()});
+  window.addEventListener('resize',function(){render()});
+  setInterval(function(){if(G&&!G.over)updHud()},500);
+}
+initBoard();bindAll();startGame(dailyNumber());
+</script>
+</body></html>
