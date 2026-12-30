@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>小米汽车赛道</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+  h3{margin:4px;text-align:center}
+  #seed{font-size:12px;color:#8a6a4c;text-align:center}
+  #wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;margin-top:6px}
+  .col{width:min(360px,94vw)}
+  .side{width:min(380px,94vw)}
+  canvas{width:min(360px,94vw);aspect-ratio:360/600;display:block;border-radius:14px;touch-action:none;box-shadow:0 6px 0 #e0a46c;background:#cde}
+  .card{background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  button{font-size:13px;padding:6px 10px;border-radius:14px;border:1px solid #d9b690;background:#fff;cursor:pointer}
+  button.main{background:#ff6900;color:#fff;border:0;font-size:15px;padding:8px 18px}
+  #stats{display:flex;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:8px;flex-wrap:wrap;gap:4px}
+  .bar{height:8px;background:#eee1d2;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#ff6900}
+  #prod{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+  .pc{border-radius:8px;background:#f4eee8;padding:4px 2px;font-size:11px;text-align:center;line-height:1.2;cursor:pointer}
+  .pc b{display:block;font-size:22px;filter:grayscale(1) opacity(.3)}
+  .pc.on b{filter:none}
+  .pc.on{background:#fff0d6;box-shadow:0 0 0 2px #ff9d3c}
+  #vals{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px}
+  .vc{padding:3px 6px;border-radius:8px;background:#f4eee8;color:#aaa}
+  .vc.on{background:#fff0d6;color:#3a2a1c}
+  .vc small{display:block;color:#a58;font-size:10px}
+  #dev{font-size:12px;padding:6px;background:#fff;border:1px dashed #aaa;border-radius:10px}
+  #dev button{margin:2px;font-size:12px}
+  #ticker{font-size:12px;color:#8a6a4c;height:18px;text-align:center;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(50,30,10,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw;text-align:center}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(350px,92vw);line-height:1.65;animation:zoom .35s;max-height:92vh;overflow:auto;text-align:center}
+  #ov button{margin:4px}
+  #ov button.main{display:block;margin:8px auto 0}
+  #ov .opt{display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px;padding:8px 10px;line-height:1.5}
+  .big{font-size:56px;line-height:1.1}
+  .tb{width:100%;font-size:14px;text-align:left;border-collapse:collapse}
+  .tb td{padding:2px 4px;border-bottom:1px dotted #e6d6c4}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🚗 小米汽车赛道</h3>
+<div style="text-align:center;font-size:12px;color:#8a6a4c">8 段赛道,每段是一条价值观和一个小米产品。别翻车,别没电!</div>
+<div id="seed"></div>
+<div id="wrap">
+ <div class="col">
+  <canvas id="c"></canvas>
+  <div style="font-size:12px;color:#8a6a4c;margin-top:6px;text-align:center">电脑:→/D 油门,←/A 刹车。手机:按住右半屏油门、左半屏刹车。空中油门/刹车可调车头,翻满一圈再稳稳落地算空翻。</div>
+ </div>
+ <div class="side">
+  <div id="stats"></div>
+  <div class="card"><h4>🧭 八段价值观(走到才点亮)</h4><div id="vals"></div></div>
+  <div class="card"><h4>📦 米家产品图鉴 <span id="prodN"></span></h4><div class="bar"><i id="prodB" style="width:0"></i></div><div id="prod"></div>
+   <div style="font-size:11px;color:#a08060;margin-top:4px">每段藏着一个橙色产品宝箱,吃到就解锁一张卡片。点已解锁的卡片可再看描述。</div></div>
+  <div id="dev">🛠 演示模式:
+   <button id="dAI">🤖 自动驾驶</button>
+   <button id="dRun">🏁 自动跑完全程</button>
+   <button id="dSkip">⏩ 跳到下一段</button>
+   <button id="dEnd">⚡ 直接看结算</button>
+   <button id="dStop">⏹ 停止</button>
+   <div id="dstat" style="color:#8a6a4c;margin-top:2px"></div></div>
+  <div id="ticker"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const W = 360, H = 600, dpr = window.devicePixelRatio || 1;
+const cv = $('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2600); };
+function showModal(html) { $('obox').innerHTML = html; $('ov').style.display = 'flex'; }
+function hideModal() { $('ov').style.display = 'none'; }
+
+// ---------- 常量 ----------
+const PX = 6, X0 = 200, DX = 6, GRAV = 900, STEP = 1 / 240;
+const WR = 8, WHEELS = [[-15, 10], [15, 10]], SPRK = 3000, SPRC = 60, INERT = 420, VIEW_S = 0.85;
+const HULL = [[-9, -14, '车顶着地,翻车了'], [7, -14, '车顶着地,翻车了'], [22, -3, '车头朝下着地']];
+const VALS = [
+  {ic: '🎧', nm: '和用户交朋友', bad: '闭门造车怪', deco: '🚪', tip: '平缓的路,先热热身。多收集零件币!', hint: '和用户交朋友:多听用户怎么说,别关起门来造车。',
+   prod: ['💬', '小米社区', '和用户聊出来的每个想法,都能变成下一次改进的起点。'], len: 320, sky: ['#ffe2b8', '#fff7ea'], grass: '#7ccf5b'},
+  {ic: '📊', nm: '工程师思维', bad: '拍脑袋精', deco: '🤯', tip: '一串有节奏的小坡,像数据一样规律。', hint: '工程师思维:用事实和数据说话,别拍脑袋。',
+   prod: ['📷', '手机影像', '靠反复打磨和实测,把光线与细节还原得更真实。'], len: 300, sky: ['#d3e9ff', '#f1f8ff'], grass: '#6dbf74'},
+  {ic: '🙋', nm: '主人翁精神', bad: '这事不归我', deco: '🤷', tip: '起伏的丘陵,路边没人管的垃圾别绕过去。', hint: '主人翁精神:这件事,就是我的事。',
+   prod: ['🤖', '扫地机器人', '家里每个角落,它都当成自己的事认真管到。'], len: 340, sky: ['#ffd9c6', '#fff3ea'], grass: '#8ccb5a'},
+  {ic: '🤝', nm: '信任第一', bad: '猜疑迷雾', deco: '🌫️', tip: '大雾!前方看不远,只能先相信眼前的路。', hint: '信任第一:信任靠一次次说到做到,猜疑只会起雾。',
+   prod: ['📶', '小米路由器', '稳稳连着每一台设备,让人用得放心。'], len: 360, sky: ['#c4ccd3', '#e9edf0'], grass: '#8aa88f'},
+  {ic: '💡', nm: '共创共识', bad: '会议黑洞', deco: '🕳️', tip: '路上有坑(会议黑洞)!加速跳过去,或者小心爬出来。', hint: '共创共识:开会是为了把事做成,别让讨论变成黑洞。',
+   prod: ['🏠', '米家互联', '不同设备彼此配合,大家一起把生活变得顺手。'], len: 350, sky: ['#c9bfe0', '#e8e2f3'], grass: '#8478a4'},
+  {ic: '🎯', nm: '结果导向', bad: '过程幻影', deco: '👻', tip: '大起大落的长坡,盯住终点,别被过程迷惑。', hint: '结果导向:忙不等于有结果,要看事情有没有真的变好。',
+   prod: ['⌚', '小米手环', '把每天的小目标记下来,进步看得见。'], len: 380, sky: ['#cdf0ee', '#f0fbfa'], grass: '#72c4a0'},
+  {ic: '💪', nm: '坚韧乐观', bad: '丧气云', deco: '☁️', tip: '下雨了,地面打滑!遇到大坡试试空翻。', hint: '坚韧乐观:遇到低气压也别泄气,翻过来再落地。',
+   prod: ['🚗', '小米汽车', '路上有起伏也不怕,翻过来,再稳稳地往前开。'], len: 400, sky: ['#8d9db0', '#b9c5cf'], grass: '#6f8a7e'},
+  {ic: '🌱', nm: '持续成长', bad: '舒适区史莱姆', deco: '🛋️', tip: '开头是舒适区:很平,但没有零件币,别停!后面坡会越来越陡。', hint: '持续成长:别停在舒适区,坡越陡说明爬得越高。',
+   prod: ['🔊', '小爱同学', '每天多学一点,日子久了就更懂你。'], len: 450, sky: ['#fff0b4', '#fffbe6'], grass: '#8fe06a'}
+];
+const MAILS = [
+  {seg: 1, from: '张女士', text: '导航总是让我走很窄的小路,有时还得倒车,有点紧张……',
+   opts: ['收到,您的反馈已记录,会尽快优化,请耐心等待。', '抱歉让您紧张了!能告诉我大概是哪个路段、什么时间吗?我们把这条路线记下来,查清后第一时间回复您。'], best: 1,
+   why: '好的回法先接住对方的感受,再问清具体场景,最后承诺跟进结果。'},
+  {seg: 4, from: '李先生', text: '孩子在后排总说坐久了不舒服,出远门有点愁。有什么建议吗?',
+   opts: ['谢谢您说的情况,很多家庭出远门都会遇到。想了解孩子多大、常坐哪个位置?我们把您的场景反馈给产品同事,也先给您一些小办法。', '请参考说明书相关章节自行调整。'], best: 0,
+   why: '好的回法把用户当朋友,先问清他的真实场景,再一起想办法,而不是把人推回说明书。'},
+  {seg: 6, from: '王同学', text: '周末带爸妈去郊外,手机和车机偶尔会断开连接,有点扫兴。',
+   opts: ['这种情况比较个例,建议您重新配对试试。', '真抱歉扫了全家的兴!能说说是什么手机、大概什么时候断开的吗?我们帮您查,有进展就联系您。'], best: 1,
+   why: '好的回法不急着下结论,先认真对待这件"小事",并留下可以跟进的联系方式。'}
+];
+const LEN = VALS.map(v => v.len);
+const SS = []; { let a = X0; for (const l of LEN) { SS.push(a); a += l * PX; } }
+const END = X0 + LEN.reduce((a, b) => a + b, 0) * PX, TOTALM = (END - X0) / PX;
+const segAt = x => { for (let i = 7; i > 0; i--) if (x >= SS[i]) return i; return 0; };
+
+// ---------- 每日种子 ----------
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const NOW = new Date(), DAYSTR = NOW.getFullYear() + '-' + String(NOW.getMonth() + 1).padStart(2, '0') + '-' + String(NOW.getDate()).padStart(2, '0');
+let SEEDN = 2166136261; for (const ch of 'race' + DAYSTR) { SEEDN ^= ch.charCodeAt(0); SEEDN = Math.imul(SEEDN, 16777619); }
+SEEDN >>>= 0;
+$('seed').textContent = '今日赛道 ' + DAYSTR + '(种子 ' + SEEDN + '):全公司同一天赛道相同';
+
+// ---------- 地形生成 ----------
+const rng = mulberry32(SEEDN);
+function segParams(i, x) {
+  const t = clamp((x - SS[i]) / (LEN[i] * PX), 0, 1);
+  switch (i) {
+    case 0: return [22, 520, 8, 190];
+    case 1: return [14, 300, 7, 110];
+    case 2: return [34, 480, 10, 230];
+    case 3: return [28, 450, 10, 210];
+    case 4: return [18, 520, 6, 200];
+    case 5: return [50, 700, 14, 250];
+    case 6: return [36, 480, 12, 220];
+    default: {
+      if (t < 0.3) return [0, 500, 0, 200];
+      const u = (t - 0.3) / 0.7;
+      return [48 * Math.pow(u, 0.9), lerp(480, 380, u), 10 * u, 200];
+    }
+  }
+}
+function paramsAt(x) {
+  const s = segAt(x), base = segParams(s, x), e = SS[s] + LEN[s] * PX;
+  const mix = (A, B, t) => A.map((v, k) => lerp(v, B[k], t));
+  if (s > 0 && x < SS[s] + 120) return mix(segParams(s - 1, x), base, sstep(0, 1, (x - SS[s] + 120) / 240));
+  if (s < 7 && x > e - 120) return mix(base, segParams(s + 1, x), sstep(0, 1, (x - e + 120) / 240));
+  return base;
+}
+const PITS = [];
+for (let k = 0; k < 4; k++) PITS.push({x0: SS[4] + 380 + k * 470 + rng() * 60, w: 170, d: 32});
+const NS = Math.ceil((END + 900) / DX) + 3, HT = new Float32Array(NS), SL = new Float32Array(NS);
+{
+  let p1 = rng() * 6.28, p2 = rng() * 6.28;
+  for (let i = 0; i < NS; i++) {
+    const x = i * DX, P = paramsAt(Math.min(x, END - 1));
+    p1 += 6.2832 * DX / P[1]; p2 += 6.2832 * DX / P[3];
+    let h = -(P[0] * Math.sin(p1) + P[2] * Math.sin(p2)) * sstep(0, 1, (x - X0 - 100) / 700);
+    for (const p of PITS) { if (x > p.x0 && x < p.x0 + p.w) { const u = (x - p.x0) / p.w; h += p.d * sstep(0, 0.3, u) * sstep(1, 0.7, u); } }
+    HT[i] = h;
+  }
+  for (let i = 0; i < NS; i++) SL[i] = (HT[Math.min(NS - 1, i + 1)] - HT[Math.max(0, i - 1)]) / (2 * DX);
+}
+function ground(x) { const f = clamp(x / DX, 0, NS - 2), i = Math.floor(f); return lerp(HT[i], HT[i + 1], f - i); }
+function slopeAt(x) { const f = clamp(x / DX, 0, NS - 2), i = Math.floor(f); return lerp(SL[i], SL[i + 1], f - i); }
+function hover(x) { let g = ground(x); for (const p of PITS) if (x > p.x0 - 20 && x < p.x0 + p.w + 20) g = Math.min(g, ground(p.x0 - 3), ground(p.x0 + p.w + 3)); return g; }
+const inPit = x => PITS.some(p => x > p.x0 - 10 && x < p.x0 + p.w + 10);
+
+// ---------- 物品与装饰 ----------
+const ITEMS = [], DECO = [];
+for (let i = 0; i < 8; i++) {
+  const s0 = SS[i], e0 = s0 + LEN[i] * PX;
+  for (let x = s0 + 260; x < e0 - 200;) {
+    const comfort = i === 7 && x < s0 + LEN[i] * PX * 0.3;
+    if (!comfort) for (let k = 0; k < 5; k++) { const cx = x + k * 28; ITEMS.push({t: 'coin', x: cx, y: hover(cx) - 30 - Math.sin(k / 4 * Math.PI) * 22, seg: i}); }
+    x += 300 + rng() * 160;
+  }
+  let cx = s0 + LEN[i] * PX * (0.55 + rng() * 0.2); while (inPit(cx)) cx += 40;
+  ITEMS.push({t: 'chest', x: cx, y: hover(cx) - 34, seg: i});
+  for (let x = s0 + 150; x < e0 - 80; x += 240 + rng() * 260) DECO.push({x, e: VALS[i].deco, seg: i});
+}
+for (let bx = X0 + 1100; bx < END - 300; bx += 1500 + rng() * 500) { let x = bx; while (inPit(x)) x += 40; ITEMS.push({t: 'bat', x, y: hover(x) - 34, seg: segAt(x)}); }
+MAILS.forEach((m, k) => { let x = SS[m.seg] + LEN[m.seg] * PX * (0.3 + rng() * 0.15); while (inPit(x)) x += 40; ITEMS.push({t: 'mail', x, y: hover(x) - 32, seg: m.seg, k}); });
+ITEMS.sort((a, b) => a.x - b.x);
+
+// ---------- 存档 ----------
+let SAVE = {best: 0, bestScore: 0, prods: []};
+try { const s = JSON.parse(localStorage.getItem('mi_race_v1') || 'null'); if (s) SAVE = Object.assign(SAVE, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem('mi_race_v1', JSON.stringify(SAVE)); } catch (e) {} };
+
+// ---------- 音效 ----------
+let AC = null, masterG = null, engOsc = null, engGain = null, muted = false;
+function ensureAudio() {
+  try {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    const Ctor = window.AudioContext || window.webkitAudioContext; if (!Ctor) return;
+    AC = new Ctor(); masterG = AC.createGain(); masterG.gain.value = muted ? 0 : 0.5; masterG.connect(AC.destination);
+    engOsc = AC.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 60;
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    engGain = AC.createGain(); engGain.gain.value = 0; engOsc.connect(lp); lp.connect(engGain); engGain.connect(masterG); engOsc.start();
+  } catch (e) { AC = null; }
+}
+function tone(f1, f2, dur, type, vol, delay) {
+  if (!AC || muted) return;
+  try {
+    const t0 = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+    g.gain.setValueAtTime(vol || 0.15, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(masterG); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function noiseBurst(dur, vol) {
+  if (!AC || muted) return;
+  try {
+    const n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g); g.connect(masterG); s.start();
+  } catch (e) {}
+}
+function sfx(k) {
+  if (k === 'coin') tone(900, 1400, 0.1, 'square', 0.08);
+  else if (k === 'bat') { tone(400, 800, 0.18, 'triangle', 0.15); tone(800, 1200, 0.15, 'triangle', 0.12, 0.1); }
+  else if (k === 'flip') [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.12, 'square', 0.09, i * 0.07));
+  else if (k === 'crash') { tone(220, 40, 0.5, 'sawtooth', 0.2); noiseBurst(0.4, 0.3); }
+  else if (k === 'chest') [660, 880, 1320].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.14, i * 0.09));
+  else if (k === 'mail') { tone(700, 900, 0.12, 'sine', 0.15); tone(900, 1100, 0.12, 'sine', 0.15, 0.12); }
+  else if (k === 'seg') tone(500, 750, 0.2, 'triangle', 0.1);
+}
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; if (masterG) masterG.gain.value = muted ? 0 : 0.5; ensureAudio(); };
+
+// ---------- 状态 ----------
+let car = null, GM = null, demo = null;
+const keys = {gas: false, brake: false}, ptrs = new Map();
+const cam = {x: 0, y: 0, shake: 0};
+function ptrSide(e) { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width < 0.5 ? 'L' : 'R'; }
+cv.addEventListener('pointerdown', e => { ensureAudio(); ptrs.set(e.pointerId, ptrSide(e)); try { cv.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+cv.addEventListener('pointermove', e => { if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, ptrSide(e)); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(n => cv.addEventListener(n, e => ptrs.delete(e.pointerId)));
+window.addEventListener('keydown', e => {
+  ensureAudio();
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.gas = true; e.preventDefault(); }
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keys.brake = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.gas = false;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.brake = false;
+});
+window.addEventListener('blur', () => { keys.gas = keys.brake = false; ptrs.clear(); });
+const inGas = () => keys.gas || [...ptrs.values()].includes('R');
+const inBrake = () => keys.brake || [...ptrs.values()].includes('L');
+
+function newCar() {
+  const x = X0 + 40; return {x, y: ground(x) - 18, a: 0, w: 0, vx: 0, vy: 0, airT: 0, acc: 0, inv: 0, thr: 0};
+}
+function newGame() {
+  return {phase: 'ready', bat: 100, coins: 0, flips: 0, fav: 0, dist: 0, maxSeg: 0, curSeg: -1, passed: [], got: new Set(), runProds: new Set(), mails: [],
+    revived: false, pendFlip: 0, pendT: 0, banner: null, fl: [], noPow: 0, t: 0, reason: '', fake: false, favLog: [], stuckX: X0, stuckT: 0, rainP: 0, fogP: 0};
+}
+car = newCar(); GM = newGame();
+cam.x = car.x - 120 / VIEW_S; cam.y = car.y - 360 / VIEW_S;
+
+function startGame(mode) {
+  ensureAudio(); hideModal(); car = newCar(); GM = newGame(); GM.phase = 'run'; demo = mode || null;
+  cam.x = car.x - 120 / VIEW_S; cam.y = car.y - 360 / VIEW_S; refreshUI(); setDemoText();
+}
+function setDemoText() { $('dstat').textContent = demo === 'ai' ? '🤖 自动驾驶中(不作弊,仍可能翻车)' : demo === 'run' ? '🏁 自动跑完全程中(防翻车 + 无限电量 + 加速)' : ''; }
+
+// ---------- 控制 ----------
+function aiThr() {
+  const c = car, air = c.airT > 0.08, px = air ? c.x + c.vx * 0.35 : c.x, th = Math.atan(slopeAt(px)), err = c.a - th;
+  if (air) return clamp(2.6 * err + 0.7 * c.w, -1, 1);
+  if (err < -0.5) return -0.6;
+  return 1;
+}
+function getThr() {
+  let t = demo === 'ai' ? aiThr() : demo === 'run' ? 1 : (inGas() ? 1 : 0) - (inBrake() ? 1 : 0);
+  if (GM.bat <= 0 && demo !== 'run') t = Math.min(t, 0);
+  return t;
+}
+
+// ---------- 物理 ----------
+function stepPhys(h) {
+  const c = car, thr = getThr(); c.thr = thr;
+  const ca = Math.cos(c.a), sa = Math.sin(c.a), mu = GM.rainP > 0.5 ? 0.5 : 0.95, vmax = demo === 'run' ? 340 : 270;
+  let contacts = 0;
+  for (const wl of WHEELS) {
+    const rx = wl[0] * ca - wl[1] * sa, ry = wl[0] * sa + wl[1] * ca, px = c.x + rx, py = c.y + ry;
+    const gy = ground(px), s = slopeAt(px), inv = 1 / Math.sqrt(1 + s * s), dn = (py + WR - gy) * inv;
+    if (dn <= 0) continue;
+    contacts++;
+    const nx = s * inv, ny = -inv, tx = inv, ty = s * inv;
+    const vpx = c.vx - c.w * ry, vpy = c.vy + c.w * rx, vn = vpx * nx + vpy * ny, vt = vpx * tx + vpy * ty;
+    const Fn = Math.max(0, SPRK * Math.min(dn, 12) - SPRC * vn), lim = mu * Fn;
+    let Ft;
+    if (thr > 0.02) Ft = clamp(6 * (vmax * thr - vt), -420, 420);
+    else if (thr < -0.02) Ft = clamp(6 * (-90 * -thr - vt), -420, 420);
+    else Ft = -1.2 * vt;
+    Ft = clamp(Ft, -lim, lim);
+    const Fx = Fn * nx + Ft * tx, Fy = Fn * ny + Ft * ty;
+    c.vx += Fx * h; c.vy += Fy * h; c.w += (rx * Fy - ry * Fx - 0.4 * Ft * (rx * ty - ry * tx)) / INERT * h;
+  }
+  c.vy += GRAV * h;
+  if (contacts === 0) { c.w += -thr * 8 * h; c.w *= 1 - 0.6 * h; c.airT += h; c.acc += c.w * h; }
+  else {
+    if (c.airT > 0.3 && Math.abs(c.acc) >= 5.28) { GM.pendFlip = Math.floor((Math.abs(c.acc) + 1.0) / 6.2832); GM.pendT = 0.6; }
+    c.airT = 0; c.acc = 0; c.w *= 1 - 0.8 * h;
+  }
+  if (demo === 'run') {
+    const px = c.airT > 0.08 ? c.x + c.vx * 0.3 : c.x, th = Math.atan(slopeAt(px));
+    c.w += (-70 * (c.a - th) - 12 * c.w) * h;
+    if (contacts > 0) {
+      const s = slopeAt(c.x), inv = 1 / Math.sqrt(1 + s * s), vt = c.vx * inv + c.vy * s * inv;
+      if (vt < 300) { c.vx += inv * 500 * h; c.vy += s * inv * 500 * h; }
+    }
+  }
+  c.x += c.vx * h; c.y += c.vy * h; c.a += c.w * h;
+  if (c.inv > 0) c.inv -= h;
+  if (demo !== 'run' && c.inv <= 0) {
+    const ca2 = Math.cos(c.a), sa2 = Math.sin(c.a);
+    for (const p of HULL) {
+      const hx = c.x + p[0] * ca2 - p[1] * sa2, hy = c.y + p[0] * sa2 + p[1] * ca2;
+      if (hy > ground(hx) + 1.5) { crashNow(p[2]); return; }
+    }
+  }
+  if (c.y > ground(c.x) + 150) { if (demo === 'run') rescue(); else crashNow('掉进坑里出不来了'); }
+}
+function rescue() {
+  const c = car; c.x += 150; c.y = ground(c.x) - 30; c.vx = 150; c.vy = 0; c.a = Math.atan(slopeAt(c.x)); c.w = 0; c.airT = 0; c.acc = 0;
+}
+function crashNow(reason) {
+  if (GM.phase !== 'run') return;
+  GM.phase = 'crashed'; GM.reason = reason; GM.pendFlip = 0; cam.shake = 0.5; sfx('crash');
+  setTimeout(showCrashModal, 650);
+}
+function showCrashModal() {
+  if (GM.phase !== 'crashed') return;
+  const rv = !GM.revived;
+  showModal('<div class="big">💥</div><b style="font-size:18px">' + GM.reason + '</b><div style="font-size:13px;color:#8a6a4c">已行驶 ' + Math.floor(GM.dist) + ' 米 · 第 ' + (GM.maxSeg + 1) + ' 段</div>' +
+    (rv ? '<button class="main" onclick="doRevive()">🙋 同事推一把(仅 1 次)</button>' : '<div style="font-size:13px">本局的"同事推一把"已用掉。</div>') +
+    '<button class="' + (rv ? '' : 'main') + '" onclick="doEnd()">🏁 去结算</button>');
+  if (demo === 'ai') setTimeout(() => { if (GM.phase === 'crashed') { if (!GM.revived) doRevive(); else doEnd(); } }, 1200);
+}
+function doRevive() {
+  if (GM.phase !== 'crashed' || GM.revived) return;
+  const c = car; let cx = c.x - 60;
+  for (let k = 0; k < 12; k++) { cx = c.x - 60 - k * 40; if (Math.abs(slopeAt(cx)) < 0.3 && !inPit(cx)) break; }
+  cx = Math.max(cx, X0);
+  car = Object.assign(newCar(), {x: cx, y: ground(cx) - 28, a: Math.atan(slopeAt(cx)), vx: 40, inv: 2});
+  GM.revived = true; GM.phase = 'run'; GM.bat = Math.max(GM.bat, 40); GM.noPow = 0; hideModal(); toast('🙋 同事推了一把,继续出发!(电量补到至少 40%)');
+}
+function doEnd() { if (GM.phase === 'crashed' || GM.phase === 'run') endRun(GM.phase === 'crashed' ? GM.reason : '主动结束'); }
+
+// ---------- 游戏逻辑 ----------
+function floater(x, y, s) { GM.fl.push({x, y, s, t: 1}); }
+function collect(it) {
+  it.got = true;
+  if (it.t === 'coin') { GM.coins++; sfx('coin'); floater(it.x, it.y, '+1'); }
+  else if (it.t === 'bat') { GM.bat = Math.min(100, GM.bat + 30); sfx('bat'); floater(it.x, it.y, '🔋 +30'); }
+  else if (it.t === 'chest') {
+    const p = VALS[it.seg].prod; GM.runProds.add(it.seg); sfx('chest'); floater(it.x, it.y, p[0]);
+    const fresh = !SAVE.prods.includes(it.seg); if (fresh) { SAVE.prods.push(it.seg); persist(); }
+    toast('📦 ' + (fresh ? '解锁图鉴' : '再次遇到') + ':' + p[0] + ' ' + p[1] + ' —— ' + p[2]); refreshUI();
+  } else if (it.t === 'mail') { GM.mails.push(it.k); sfx('mail'); floater(it.x, it.y, '💌'); toast('💌 收到一封米粉来信!结算前再看'); }
+}
+function enterSeg(i) {
+  GM.curSeg = i; GM.maxSeg = Math.max(GM.maxSeg, i); GM.banner = {t: 3, a: '第 ' + (i + 1) + ' 段 · ' + VALS[i].ic + ' ' + VALS[i].nm, b: '反面:' + VALS[i].bad + ' · ' + VALS[i].tip};
+  if (i > 0) sfx('seg'); refreshUI();
+}
+function updateGame(dt) {
+  const c = car;
+  GM.t += dt; GM.dist = clamp(Math.max(GM.dist, (c.x - X0) / PX), 0, TOTALM);
+  const s = segAt(c.x); if (s !== GM.curSeg) enterSeg(s);
+  for (let i = 0; i < 8; i++) if (!GM.passed[i] && c.x >= SS[i] + LEN[i] * PX) { GM.passed[i] = true; toast('✅ ' + VALS[i].hint); sfx('seg'); }
+  if (GM.curSeg === 7 && !GM.comfortMsg && c.x > SS[7] + LEN[7] * PX * 0.3) { GM.comfortMsg = true; toast('🌱 出了舒适区,坡开始变陡了,坚持住!'); }
+  if (GM.curSeg === 7 && !GM.comfortIn) { GM.comfortIn = true; }
+  GM.rainP += ((GM.curSeg === 6 ? 1 : 0) - GM.rainP) * Math.min(1, dt * 1.5);
+  GM.fogP += ((GM.curSeg === 3 ? 1 : 0) - GM.fogP) * Math.min(1, dt * 1.5);
+  if (demo !== 'run') {
+    const thr = c.thr; GM.bat -= dt * (0.8 + (thr > 0 ? 3.7 * thr : 0));
+    if (GM.bat <= 0) { GM.bat = 0; GM.noPow += dt; if (Math.hypot(c.vx, c.vy) < 25 || GM.noPow > 5) crashNow('电量耗尽'); }
+  } else { GM.bat = 100; }
+  for (const it of ITEMS) {
+    if (it.got || it.x < c.x - 60) continue; if (it.x > c.x + 60) break;
+    const r = it.t === 'chest' ? 30 : 26; if (Math.hypot(it.x - c.x, it.y - c.y) < r) collect(it);
+  }
+  if (GM.pendT > 0) { GM.pendT -= dt; if (GM.pendT <= 0 && GM.pendFlip > 0 && GM.phase === 'run') { GM.flips += GM.pendFlip; sfx('flip'); floater(c.x, c.y - 30, '🤸 空翻 +' + GM.pendFlip * 50); toast('🤸 空翻 ×' + GM.pendFlip + '!坚韧乐观:翻过来再落地'); GM.pendFlip = 0; refreshUI(); } }
+  if (demo === 'run') {
+    GM.stuckT += dt; if (GM.stuckT > 1.5) { if (c.x - GM.stuckX < 40) rescue(); GM.stuckX = c.x; GM.stuckT = 0; }
+  }
+  if (c.x >= END) { endRun('到达终点 🏁'); }
+  for (const f of GM.fl) f.t -= dt * 0.8; GM.fl = GM.fl.filter(f => f.t > 0);
+  if (GM.banner) { GM.banner.t -= dt; if (GM.banner.t <= 0) GM.banner = null; }
+}
+
+// ---------- 结算 ----------
+const score = () => Math.round(GM.dist) + GM.coins * 5 + GM.flips * 50 + GM.fav * 2 + GM.runProds.size * 30;
+function titles() {
+  const t = [];
+  if (GM.dist >= TOTALM - 1) t.push('八段全通 🏆');
+  if (GM.flips >= 3) t.push('空翻达人 🤸');
+  if (GM.runProds.size >= 6) t.push('产品图鉴收藏家 📖');
+  if (GM.coins >= 40) t.push('零件大户 🪙');
+  if (GM.fav >= 20) t.push('米粉知音 💌');
+  if (!t.length) t.push(GM.dist < 300 ? '新手上路 🚗' : '稳健车手 🧭');
+  return t;
+}
+function endRun(reason) {
+  if (GM.phase === 'over') return; GM.phase = 'over'; GM.reason = reason; hideModal();
+  GM.dist = clamp(GM.dist, 0, TOTALM);
+  let nb = false; if (GM.dist > SAVE.best) { SAVE.best = Math.floor(GM.dist); nb = true; } const sc = score(); if (sc > SAVE.bestScore) SAVE.bestScore = sc; GM.newBest = nb; persist();
+  if (GM.mails.length) showMail(0); else showResult();
+}
+let mailDone = false;
+function showMail(i) {
+  mailDone = false; const m = MAILS[GM.mails[i]];
+  showModal('<div class="big">💌</div><b>米粉来信 · ' + m.from + '</b><div style="margin:6px 0;background:#fff6e8;border-radius:10px;padding:8px;font-size:14px;text-align:left">' + m.text + '</div><div style="font-size:13px">你会怎么回?</div>' +
+    m.opts.map((o, k) => '<button class="opt" onclick="mailPick(' + i + ',' + k + ')"><b>' + 'AB'[k] + '.</b> ' + o + '</button>').join('') +
+    '<div style="font-size:11px;color:#a08060">来信为演示虚构</div>');
+  if (demo) setTimeout(() => mailPick(i, m.best), 900);
+}
+function mailPick(i, k) {
+  if (mailDone) return; mailDone = true; const m = MAILS[GM.mails[i]], good = k === m.best, add = good ? 10 : 3; GM.fav += add;
+  const last = i + 1 >= GM.mails.length;
+  showModal('<div class="big">' + (good ? '👍' : '🙂') + '</div><b>' + (good ? '回得很好!' : '还不错,还能更好') + ' 米粉好感 +' + add + '</b>' +
+    '<div style="margin:6px 0;background:#eef8ee;border-radius:10px;padding:8px;font-size:13px;text-align:left"><b>更好的回法(' + 'AB'[m.best] + '):</b>' + m.opts[m.best] + '<br><b>和用户交朋友:</b>' + m.why + '</div>' +
+    '<div style="font-size:11px;color:#a08060">来信为演示虚构</div>' +
+    '<button class="main" onclick="mailNext(' + i + ')">' + (last ? '看结算' : '下一封') + '</button>');
+  if (demo) setTimeout(() => mailNext(i), 1000);
+}
+function mailNext(i) {
+  if (GM.mailStep === i + 1) return; GM.mailStep = i + 1;
+  if (i + 1 < GM.mails.length) showMail(i + 1); else showResult();
+}
+function showResult() {
+  const ps = [...GM.runProds].sort(), segTxt = GM.dist >= TOTALM - 1 ? '第 8 段 · 终点 🏁' : '第 ' + (GM.maxSeg + 1) + ' 段 · ' + VALS[GM.maxSeg].ic + ' ' + VALS[GM.maxSeg].nm;
+  showModal('<div class="big">🏁</div><b style="font-size:18px">本局结算</b><div style="font-size:12px;color:#8a6a4c">' + GM.reason + '</div>' +
+    '<table class="tb"><tr><td>行驶距离</td><td><b>' + Math.floor(GM.dist) + ' 米</b>' + (GM.newBest ? ' 🎉新纪录' : '') + '(最高 ' + SAVE.best + ')</td></tr>' +
+    '<tr><td>到达</td><td>' + segTxt + '</td></tr>' +
+    '<tr><td>空翻次数</td><td>' + GM.flips + '</td></tr><tr><td>零件币</td><td>🪙 ' + GM.coins + '</td></tr>' +
+    '<tr><td>米粉好感</td><td>💌 ' + GM.fav + '</td></tr>' +
+    '<tr><td>产品图鉴</td><td>' + (ps.length ? ps.map(i => VALS[i].prod[0]).join(' ') : '暂无') + '(本局 ' + ps.length + '/8,累计 ' + SAVE.prods.length + '/8)</td></tr>' +
+    '<tr><td>称号</td><td><b style="color:#ff6900">' + titles().join('、') + '</b></td></tr>' +
+    '<tr><td>得分</td><td><b>' + score() + '</b>(最高 ' + SAVE.bestScore + ')</td></tr></table>' +
+    '<button class="main" onclick="makePoster()">📥 下载战报海报</button><button class="main" onclick="startGame(null)">🔄 再来一局</button><button onclick="hideModal()">关闭</button>');
+  refreshUI();
+}
+function makePoster() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 800; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 800); gr.addColorStop(0, '#ffb35c'); gr.addColorStop(0.5, '#ff6900'); gr.addColorStop(1, '#d94400'); g.fillStyle = gr; g.fillRect(0, 0, 540, 800);
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect ? g.roundRect(30, 120, 480, 560, 24) : g.rect(30, 120, 480, 560); g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.fillText('🚗 小米汽车赛道 · 战报', 270, 70); g.font = '18px sans-serif'; g.fillText('今日赛道 ' + DAYSTR + ' · 全公司同一条路', 270, 100);
+  g.fillStyle = '#ff6900'; g.font = 'bold 34px sans-serif'; g.fillText(titles()[0], 270, 180);
+  g.fillStyle = '#3a2a1c'; g.font = 'bold 72px sans-serif'; g.fillText(Math.floor(GM.dist) + ' 米', 270, 280);
+  g.font = '22px sans-serif'; g.fillStyle = '#6a5240';
+  g.fillText('到达第 ' + (GM.maxSeg + 1) + ' 段 · ' + VALS[GM.maxSeg].ic + ' ' + VALS[GM.maxSeg].nm, 270, 330);
+  g.fillText('空翻 ' + GM.flips + ' 次 · 零件币 ' + GM.coins + ' · 米粉好感 ' + GM.fav, 270, 372);
+  g.fillText('得分 ' + score() + ' · 最高纪录 ' + SAVE.best + ' 米', 270, 414);
+  g.fillText('产品图鉴 ' + GM.runProds.size + '/8', 270, 470);
+  g.font = '34px sans-serif'; const ps = [...GM.runProds].sort(); g.fillText(ps.length ? ps.map(i => VALS[i].prod[0]).join(' ') : '—', 270, 520);
+  g.font = '20px sans-serif'; g.fillStyle = '#ff6900'; g.fillText('翻过来,再落地 —— 坚韧乐观', 270, 600);
+  g.fillStyle = '#9a8570'; g.font = '14px sans-serif'; g.fillText('公司内部活动演示 · 来信与同事动态为虚构数据', 270, 650);
+  g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.fillText('八条价值观 · 八段赛道 · 一起出发', 270, 740);
+  try { c.toBlob(b => { const a = document.createElement('a'); a.download = '小米汽车赛道战报.png'; a.href = URL.createObjectURL(b); a.click(); toast('海报已下载'); }, 'image/png'); }
+  catch (e) { const a = document.createElement('a'); a.download = '小米汽车赛道战报.png'; a.href = c.toDataURL('image/png'); a.click(); }
+}
+
+// ---------- 演示模式 ----------
+$('dAI').onclick = () => { startGame('ai'); toast('🤖 自动驾驶:AI 用油门/刹车保持车身平衡'); };
+$('dRun').onclick = () => { startGame('run'); toast('🏁 自动跑完全程:防翻车 + 无限电量 + 加速'); };
+$('dSkip').onclick = () => {
+  if (GM.phase !== 'run') { startGame(null); }
+  const s = segAt(car.x);
+  if (s >= 7) { car.x = END + 1; return; }
+  if (!GM.passed[s]) { GM.passed[s] = true; toast('⏩ ' + VALS[s].hint); }
+  const x = SS[s + 1] + 40; car = Object.assign(newCar(), {x, y: ground(x) - 24, a: Math.atan(slopeAt(x)), vx: 200, inv: 1});
+  GM.dist = Math.max(GM.dist, (x - X0) / PX); cam.x = car.x - 120 / VIEW_S; cam.y = car.y - 360 / VIEW_S;
+};
+$('dEnd').onclick = () => {
+  if (GM.phase === 'ready' || GM.phase === 'over') { startGame(null); }
+  GM.fake = true; GM.dist = TOTALM; GM.maxSeg = 7; GM.flips = 3; GM.coins = 36; GM.fav = 13; GM.runProds = new Set([0, 1, 2, 3, 4, 5, 6, 7]);
+  SAVE.prods = [0, 1, 2, 3, 4, 5, 6, 7]; GM.mails = []; GM.phase = 'run'; demo = null; setDemoText(); endRun('演示:直接看结算');
+};
+$('dStop').onclick = () => { demo = null; setDemoText(); toast('⏹ 已停止演示,现在由你来开'); };
+
+// ---------- DOM 刷新 ----------
+function refreshUI() {
+  $('stats').innerHTML = '<span>📏 ' + Math.floor(GM.dist) + ' 米</span><span>🚩 第 ' + (Math.max(GM.maxSeg, 0) + 1) + ' 段</span><span>🪙 ' + GM.coins + '</span><span>🤸 ' + GM.flips + '</span><span>💌 ' + GM.fav + '</span><span>🏆 ' + SAVE.best + '</span>';
+  $('vals').innerHTML = VALS.map((v, i) => '<div class="vc' + (GM.phase !== 'ready' && i <= GM.maxSeg ? ' on' : '') + '">' + (i + 1) + ' ' + v.ic + ' ' + v.nm + '<small>反面:' + v.bad + '</small></div>').join('');
+  $('prod').innerHTML = VALS.map((v, i) => '<div class="pc' + (SAVE.prods.includes(i) ? ' on' : '') + '" data-i="' + i + '"><b>' + v.prod[0] + '</b>' + v.prod[1] + '</div>').join('');
+  $('prodN').textContent = SAVE.prods.length + '/8'; $('prodB').style.width = SAVE.prods.length / 8 * 100 + '%';
+}
+$('prod').onclick = e => { const el = e.target.closest('.pc'); if (!el) return; const i = +el.dataset.i; if (SAVE.prods.includes(i)) toast(VALS[i].prod[0] + ' ' + VALS[i].prod[1] + ':' + VALS[i].prod[2]); else toast('第 ' + (i + 1) + ' 段的宝箱还没吃到'); };
+{
+  const MATES = ['小王', '阿杰', 'Lily', '老张', '小美', 'Tom', '阿华', 'Jack'];
+  const mk = () => { const n = MATES[Math.floor(Math.random() * MATES.length)], i = Math.floor(Math.random() * 8), r = Math.random();
+    return '📣 ' + n + (r < 0.4 ? ' 刚冲到第 ' + (i + 1) + ' 段 · ' + VALS[i].nm : r < 0.7 ? ' 完成了 ' + (1 + Math.floor(Math.random() * 3)) + ' 次空翻 🤸' : ' 解锁了 ' + VALS[i].prod[0] + ' ' + VALS[i].prod[1]) + '(演示数据)'; };
+  $('ticker').textContent = mk(); setInterval(() => { $('ticker').textContent = mk(); }, 3500);
+}
+
+// ---------- 绘制 ----------
+const hx = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const skyTop = hx(VALS[0].sky[0]), skyBot = hx(VALS[0].sky[1]), grassC = hx(VALS[0].grass);
+const rgb = a => 'rgb(' + a.map(Math.round).join(',') + ')';
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+const rain = []; for (let i = 0; i < 80; i++) rain.push({x: Math.random() * W, y: Math.random() * H, v: 500 + Math.random() * 300});
+function emoji(s, x, y, size) { ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
+function drawCar(x, y, a, thr) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = '#222'; for (const wl of WHEELS) { ctx.beginPath(); ctx.arc(wl[0], wl[1], WR, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#bbb'; for (const wl of WHEELS) { ctx.beginPath(); ctx.arc(wl[0], wl[1], 3.5, 0, 7); ctx.fill(); }
+  const gr = ctx.createLinearGradient(0, -16, 0, 6); gr.addColorStop(0, '#ff9a3c'); gr.addColorStop(1, '#ff6900'); ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(-26, 5); ctx.lineTo(-26, -2); ctx.quadraticCurveTo(-25, -7, -15, -8); ctx.quadraticCurveTo(-9, -16, -1, -15); ctx.quadraticCurveTo(7, -15, 12, -8);
+  ctx.quadraticCurveTo(24, -6, 27, 0); ctx.quadraticCurveTo(28, 4, 24, 5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d6efff'; ctx.beginPath(); ctx.moveTo(-12, -8); ctx.quadraticCurveTo(-8, -13, -2, -13); ctx.quadraticCurveTo(5, -13, 9, -8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff6a0'; ctx.fillRect(24, -3, 3, 3);
+  ctx.restore();
+  if (thr > 0.3 && GM.phase === 'run') { ctx.fillStyle = 'rgba(255,255,255,.5)'; const ca = Math.cos(a), sa = Math.sin(a); ctx.beginPath(); ctx.arc(x - 28 * ca + 6 * sa - Math.random() * 6, y - 28 * sa - 6 * ca, 3 + Math.random() * 3, 0, 7); ctx.fill(); }
+}
+function draw(dt) {
+  const c = car, tsg = VALS[clamp(GM.curSeg < 0 ? 0 : GM.curSeg, 0, 7)], k = Math.min(1, dt * 2);
+  const tt = hx(tsg.sky[0]), tb = hx(tsg.sky[1]), tg = hx(tsg.grass);
+  for (let i = 0; i < 3; i++) { skyTop[i] += (tt[i] - skyTop[i]) * k; skyBot[i] += (tb[i] - skyBot[i]) * k; grassC[i] += (tg[i] - grassC[i]) * k; }
+  let sx = 0, sy = 0; if (cam.shake > 0) { sx = (Math.random() - .5) * 10 * cam.shake; sy = (Math.random() - .5) * 10 * cam.shake; cam.shake -= dt; }
+  ctx.save(); ctx.translate(sx, sy);
+  const sg = ctx.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, rgb(skyTop)); sg.addColorStop(1, rgb(skyBot)); ctx.fillStyle = sg; ctx.fillRect(-10, -10, W + 20, H + 20);
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 5; i++) { const cx = ((i * 190 - cam.x * 0.12) % 950 + 950) % 950 - 120; ctx.beginPath(); ctx.ellipse(cx, 60 + (i % 3) * 40, 46, 14, 0, 0, 7); ctx.ellipse(cx + 24, 52 + (i % 3) * 40, 28, 12, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(60,40,20,.10)'; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 10) ctx.lineTo(x, 330 + Math.sin((x + cam.x * 0.25) / 80) * 30 + Math.sin((x + cam.x * 0.25) / 37) * 10); ctx.lineTo(W, H); ctx.fill();
+  ctx.fillStyle = 'rgba(60,40,20,.14)'; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 10) ctx.lineTo(x, 400 + Math.sin((x + cam.x * 0.5) / 60 + 2) * 24); ctx.lineTo(W, H); ctx.fill();
+  if (GM.rainP > 0.05) {
+    ctx.globalAlpha = GM.rainP; ctx.fillStyle = '#6c7a8a'; for (let i = 0; i < 4; i++) { const cx = ((i * 150 - cam.x * 0.3) % 600 + 600) % 600 - 120; ctx.beginPath(); ctx.ellipse(cx, 40 + (i % 2) * 22, 60, 20, 0, 0, 7); ctx.ellipse(cx + 40, 34 + (i % 2) * 22, 40, 16, 0, 0, 7); ctx.fill(); emoji('😞', cx + 6, 42 + (i % 2) * 22, 16); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.save(); ctx.scale(VIEW_S, VIEW_S); ctx.translate(-cam.x, -cam.y);
+  const x0 = cam.x - 20, x1 = cam.x + W / VIEW_S + 20, i0 = Math.max(0, Math.floor(x0 / DX)), i1 = Math.min(NS - 1, Math.ceil(x1 / DX)), bot = cam.y + H / VIEW_S + 40;
+  ctx.beginPath(); ctx.moveTo(i0 * DX, bot); for (let i = i0; i <= i1; i++) ctx.lineTo(i * DX, HT[i]); ctx.lineTo(i1 * DX, bot); ctx.closePath();
+  ctx.fillStyle = GM.rainP > 0.5 ? '#5d4a3a' : '#8b5a2b'; ctx.fill();
+  ctx.beginPath(); for (let i = i0; i <= i1; i++) { if (i === i0) ctx.moveTo(i * DX, HT[i]); else ctx.lineTo(i * DX, HT[i]); }
+  ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.strokeStyle = rgb(grassC); ctx.stroke();
+  if (GM.rainP > 0.3) { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(180,210,240,.6)'; ctx.stroke(); }
+  for (const d of DECO) { if (d.x < x0 - 30 || d.x > x1 + 30) continue; emoji(d.e, d.x, ground(d.x) - 12, 20); }
+  for (let i = 0; i < 8; i++) {
+    const sxw = SS[i] - 20; if (sxw < x0 - 100 || sxw > x1 + 100) continue;
+    const gy = ground(sxw); ctx.fillStyle = '#7a5230'; ctx.fillRect(sxw - 2, gy - 52, 4, 54);
+    ctx.fillStyle = '#ffb347'; rr(sxw - 92, gy - 82, 184, 34, 6); ctx.fill(); ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#3a2a1c'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('第 ' + (i + 1) + ' 段 · ' + VALS[i].ic + ' ' + VALS[i].nm, sxw, gy - 65);
+  }
+  { const fx = END, gy = ground(fx); if (fx > x0 - 50 && fx < x1 + 50) { ctx.fillStyle = '#fff'; ctx.fillRect(fx - 3, gy - 90, 6, 92); ctx.fillStyle = '#222'; for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) if ((r + q) % 2 === 0) ctx.fillRect(fx + q * 8, gy - 90 + r * 8, 8, 8); emoji('🏁', fx - 14, gy - 100, 24); } }
+  for (const p of PITS) if (p.x0 + p.w > x0 && p.x0 < x1) { ctx.fillStyle = 'rgba(0,0,0,.5)'; emoji('🕳️', p.x0 + p.w / 2, ground(p.x0 - 3) - 22, 16); }
+  const tm = GM.t;
+  for (const it of ITEMS) {
+    if (it.got || it.x < x0 - 30 || it.x > x1 + 30) continue; const by = it.y + Math.sin(tm * 3 + it.x) * 3;
+    if (it.t === 'chest') { ctx.fillStyle = '#ff6900'; rr(it.x - 14, by - 14, 28, 28, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); emoji(VALS[it.seg].prod[0], it.x, by + 1, 16); }
+    else emoji(it.t === 'coin' ? '🪙' : it.t === 'bat' ? '🔋' : '💌', it.x, by, it.t === 'coin' ? 16 : 22);
+  }
+  drawCar(c.x, c.y, c.a, c.thr);
+  for (const f of GM.fl) { ctx.globalAlpha = clamp(f.t, 0, 1); ctx.fillStyle = '#c24d00'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.s, f.x, f.y - (1 - f.t) * 40 - 14); ctx.globalAlpha = 1; }
+  ctx.restore();
+  if (GM.rainP > 0.05) {
+    ctx.fillStyle = 'rgba(40,50,70,' + 0.18 * GM.rainP + ')'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(200,220,255,' + 0.7 * GM.rainP + ')'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const r of rain) { r.y += r.v * dt; r.x -= 90 * dt; if (r.y > H) { r.y = -10; r.x = Math.random() * (W + 80); } if (r.x < -10) r.x += W + 20; ctx.moveTo(r.x, r.y); ctx.lineTo(r.x + 4, r.y - 14); }
+    ctx.stroke();
+  }
+  if (GM.fogP > 0.02) {
+    const csx = (c.x - cam.x) * VIEW_S, f = GM.fogP, fg = ctx.createLinearGradient(csx + 30, 0, csx + 130, 0);
+    fg.addColorStop(0, 'rgba(222,228,233,0)'); fg.addColorStop(1, 'rgba(222,228,233,' + 0.985 * f + ')'); ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(222,228,233,' + 0.22 * f + ')'; ctx.fillRect(0, 0, W, H);
+  }
+  // HUD
+  ctx.fillStyle = 'rgba(255,255,255,.88)'; rr(8, 8, 190, 62, 10); ctx.fill();
+  ctx.fillStyle = '#3a2a1c'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('📏 ' + Math.floor(GM.dist) + ' m · 第 ' + (Math.max(GM.curSeg, 0) + 1) + ' 段', 16, 24);
+  ctx.fillStyle = '#e8dccd'; rr(16, 36, 120, 10, 5); ctx.fill(); ctx.fillStyle = GM.bat < 25 ? '#e53' : '#ff6900'; rr(16, 36, Math.max(0, 1.2 * GM.bat), 10, 5); ctx.fill();
+  ctx.fillStyle = '#3a2a1c'; ctx.font = '12px sans-serif'; ctx.fillText('🔋 ' + Math.round(GM.bat) + '%', 142, 41); ctx.fillText('🪙 ' + GM.coins + '  🤸 ' + GM.flips + '  💌 ' + GM.fav, 16, 58);
+  if (GM.banner) {
+    ctx.globalAlpha = Math.min(1, GM.banner.t); ctx.fillStyle = 'rgba(50,30,10,.82)'; rr(20, 84, W - 40, 56, 12); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 16px sans-serif'; ctx.fillText(GM.banner.a, W / 2, 102); ctx.font = '11px sans-serif'; ctx.fillStyle = '#ffd9b0';
+    const tx = GM.banner.b; if (tx.length > 24) { ctx.fillText(tx.slice(0, 24), W / 2, 120); ctx.fillText(tx.slice(24, 48), W / 2, 133); } else ctx.fillText(tx, W / 2, 124); ctx.globalAlpha = 1;
+  }
+  if (demo) { ctx.fillStyle = 'rgba(255,105,0,.9)'; rr(W - 118, 80, 108, 20, 10); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(demo === 'ai' ? '🤖 自动驾驶' : '🏁 自动跑完全程', W - 64, 90); }
+  const gasOn = inGas() || (demo && c.thr > 0.3), brOn = inBrake() || (demo && c.thr < -0.3);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 16px sans-serif';
+  ctx.fillStyle = brOn ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.25)'; rr(10, 520, 150, 70, 16); ctx.fill(); ctx.fillStyle = 'rgba(40,30,20,.6)'; ctx.fillText('◀ 刹车', 85, 555);
+  ctx.fillStyle = gasOn ? 'rgba(255,170,90,.7)' : 'rgba(255,255,255,.25)'; rr(200, 520, 150, 70, 16); ctx.fill(); ctx.fillStyle = 'rgba(40,30,20,.6)'; ctx.fillText('油门 ▶', 275, 555);
+  if (GM.phase === 'ready') { ctx.fillStyle = 'rgba(50,30,10,.55)'; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+}
+
+// ---------- 主循环 ----------
+let lastTs = null, accT = 0, uiT = 0;
+function frame(ts) {
+  if (lastTs !== null && ts - lastTs < 10) return;
+  const dt = lastTs === null ? 0.016 : Math.min((ts - lastTs) / 1000, 0.05); lastTs = ts;
+  if (GM.phase === 'run') {
+    accT += dt; let n = 0;
+    while (accT >= STEP && n < 14 && GM.phase === 'run') { stepPhys(STEP); accT -= STEP; n++; }
+    if (GM.phase === 'run') updateGame(dt);
+  } else if (GM.phase === 'crashed') { for (const f of GM.fl) f.t -= dt * 0.8; }
+  const c = car; cam.x = lerp(cam.x, c.x - 120 / VIEW_S, Math.min(1, dt * 8)); cam.y = lerp(cam.y, c.y - 360 / VIEW_S, Math.min(1, dt * 4));
+  if (AC && engOsc) { try { const sp = Math.hypot(c.vx, c.vy), on = GM.phase === 'run' && !muted; engOsc.frequency.setTargetAtTime(55 + sp * 0.18 + (c.thr > 0 ? 25 : 0), AC.currentTime, 0.08); engGain.gain.setTargetAtTime(on ? 0.035 + Math.max(0, c.thr) * 0.03 : 0, AC.currentTime, 0.1); } catch (e) {} }
+  draw(dt);
+  uiT += dt; if (uiT > 0.3) { uiT = 0; if (GM.phase === 'run') refreshUI(); }
+}
+function rafLoop(ts) { frame(ts); requestAnimationFrame(rafLoop); }
+setInterval(() => frame(performance.now()), 16);
+refreshUI();
+showModal('<div class="big">🚗</div><b style="font-size:18px">小米汽车赛道</b><div style="font-size:13px;margin:6px 0;text-align:left">开着橙色小车穿过 8 段赛道,每段是一条价值观。吃 🔋 补电,收 🪙 零件币,找 📦 产品宝箱,翻车别慌。<br>💻 → / D 油门,← / A 刹车<br>📱 按住右半屏油门,左半屏刹车<br>🤸 空中调整车头,转满一圈再稳稳落地算空翻。</div><button class="main" onclick="startGame(null)">🏁 出发</button>');
+requestAnimationFrame(rafLoop);
+</script>
+</body></html>

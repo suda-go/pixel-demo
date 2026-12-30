@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>米家塔防 · 守护全屋</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#fff1e0;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#432}
+  h3{margin:4px;text-align:center}
+  .sub{text-align:center;font-size:12px;color:#765}
+  #seed{font-size:12px;color:#765;text-align:center;margin-top:2px}
+  #wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;margin-top:6px}
+  .col{width:min(480px,94vw)}
+  .side{width:min(380px,94vw)}
+  canvas{width:100%;display:block;border-radius:14px;touch-action:none;cursor:pointer;box-shadow:0 6px 0 #d9b48a;background:#f6e7c8}
+  .card{background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .row{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap}
+  button{font-size:13px;padding:6px 10px;border-radius:14px;border:1px solid #cb9;background:#fff;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  button.main{background:#ff6900;color:#fff;border:0;font-size:15px;padding:8px 18px}
+  #hud{display:flex;justify-content:space-around;font-size:14px;background:#fff;border-radius:10px;padding:6px;margin-bottom:6px;font-weight:600}
+  #pal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+  .pb{padding:3px 0;border-radius:10px;font-size:10px;line-height:1.25;text-align:center;border:2px solid #e8d2b4;background:#fff}
+  .pb b{display:block;font-size:22px;font-weight:400}
+  .pb.sel{border-color:#ff6900;background:#fff3e0}
+  .pb.no{opacity:.45}
+  #sel{min-height:46px;font-size:12px;background:#fff;border-radius:10px;padding:6px 8px;margin-top:6px}
+  #links{font-size:11px;color:#a60;margin-top:4px;text-align:center}
+  #next{display:block;margin:8px auto 0}
+  #dex{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .fc{border-radius:8px;background:#f3ede4;padding:4px 2px;font-size:11px;text-align:center;line-height:1.2;cursor:pointer}
+  .fc b{display:block;font-size:22px;filter:grayscale(1) opacity(.3)}
+  .fc.on b{filter:none}
+  .fc.on{background:#fff6e0;box-shadow:0 0 0 2px #ffb300}
+  .bar{height:8px;background:#eed;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#ff6900}
+  #dev{font-size:12px;padding:6px;background:#fff;border:1px dashed #aaa;border-radius:10px}
+  #dev button{margin:2px;font-size:12px}
+  #ticker{font-size:12px;color:#765;height:18px;text-align:center;margin-top:4px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(50,30,10,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw;text-align:center}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(350px,92vw);line-height:1.65;animation:zoom .35s;max-height:92vh;overflow:auto;text-align:center}
+  #ov button{margin:4px}
+  #ov button.main{display:block;margin:8px auto 0}
+  #ov .opt{display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px;padding:8px 10px;line-height:1.5}
+  .big{font-size:64px;line-height:1.1}
+  .tag{display:inline-block;background:#fff3e0;color:#c50;border-radius:8px;padding:0 6px;font-size:12px}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🏠 米家塔防 · 守护全屋</h3>
+<div class="sub">怪从右边推进,用小米设备守住用户的家:8 波,每一波是一条价值观</div>
+<div id="seed"></div>
+<div id="wrap">
+ <div class="col">
+  <div id="hud"></div>
+  <canvas id="c"></canvas>
+  <div id="pal"></div>
+  <div id="sel"></div>
+  <div id="links">🔗 共创共识:互联越多越强 · 📷+🔊 子弹减速 · 📶旁设备血量+30% · 📷+💡 伤害+25% · ⌚旁设备攻速提升</div>
+  <button id="next" class="main">▶ 开始第 1 波</button>
+ </div>
+ <div class="side">
+  <div class="card"><h4>📦 米家产品图鉴 <span id="dexN"></span></h4><div class="bar"><i id="dexB" style="width:0"></i></div><div id="dex" style="margin-top:6px"></div>
+   <div style="font-size:11px;color:#987;margin-top:4px">每守住一波解锁一张。点已解锁的卡片看介绍。</div></div>
+  <div class="card"><h4>📖 玩法</h4><div style="font-size:12px;line-height:1.6;color:#654">
+   点下方设备再点格子摆放;点已摆放的设备可升级一次(持续成长)或移除返还一半电量。<br>
+   🔌 插座产电,电量 ⚡ 也会缓慢自然增长。怪到达最左侧家门,扣 1 点 ❤ 米粉信任,归零失败。<br>
+   🕵️ 隐私窥探会隐身:只有 📷 摄像头能打到,或让 📶 路由器 / 💡 智能灯 照出它。<br>
+   每波结束可能收到 💌 米粉来信,好好回复可恢复信任。</div></div>
+  <div id="dev">🛠 演示模式:
+   <button id="d1">⚡ 电量 +1000</button>
+   <button id="d2">🤖 自动布防</button>
+   <button id="d3">⏩ 速度 ×1</button>
+   <button id="d4">🏁 自动通关</button>
+   <button id="d5">⚡ 直接看结算</button>
+   <button id="d0">⏹ 停止</button>
+   <div id="dstat" style="color:#987"></div></div>
+  <div id="ticker"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const W = 360, H = 300, GX = 24, CW = 42, CH = 60, COLS = 8, ROWS = 5;
+const dpr = window.devicePixelRatio || 1;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * dpr; cv.height = H * dpr;
+const $ = id => document.getElementById(id);
+const EMF = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const cxOf = c => GX + c * CW + CW / 2, cyOf = r => r * CH + CH / 2;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const NOW = new Date();
+const SEED = NOW.getFullYear() * 10000 + (NOW.getMonth() + 1) * 100 + NOW.getDate();
+$('seed').textContent = '📅 每日种子 ' + SEED + ':全公司同一天的敌人出场序列相同,来比比谁守得更好';
+
+const DEV = {
+  plug:   { e: '🔌', n: '充电插座', cost: 50,  hp: 70,  d: '定时产出电量(升级更快更多)' },
+  router: { e: '📶', n: '路由器',   cost: 50,  hp: 450, d: '坚固城墙 · 信任第一;能照出隐身怪;邻居血量+30%' },
+  cam:    { e: '📷', n: '摄像头',   cost: 100, hp: 90,  d: '远程射手 · 工程师思维;能看穿隐身' },
+  xiaoai: { e: '🔊', n: '小爱同学', cost: 125, hp: 90,  d: '声波群体减速;升级后范围变大(持续成长)' },
+  robot:  { e: '🤖', n: '扫地机器人', cost: 150, hp: 90, d: '冲出去清掉一排小怪,冷却很长(主人翁精神)' },
+  band:   { e: '⌚', n: '手环',     cost: 100, hp: 90,  d: '攻速光环 · 结果导向;提升相邻设备速度' },
+  lamp:   { e: '💡', n: '智能灯',   cost: 75,  hp: 90,  d: '照亮周围:驱散迷雾,让隐身怪现形' }
+};
+const DKEYS = ['plug', 'router', 'cam', 'xiaoai', 'robot', 'band', 'lamp'];
+const EN = {
+  bug:  { e: '🐛', n: 'Bug', hp: 70, sp: 12, dps: 18, s: 22 },
+  lag:  { e: '🐌', n: '卡顿', hp: 240, sp: 6, dps: 20, s: 24 },
+  pop:  { e: '📢', n: '弹窗广告', hp: 40, sp: 26, dps: 14, s: 22 },
+  spy:  { e: '🕵️', n: '隐私窥探', hp: 85, sp: 11, dps: 16, s: 24 }
+};
+const WAVES = [
+  { v: '和用户交朋友', ve: '🎧', k: 'closed', fe: '🚪', fn: '闭门造车怪', tip: '闭门造车怪外壳很硬,先用 🔊 减速让它"开口",再输出', pe: '💬', pn: '小米社区', pd: '在社区里倾听真实的声音,让每条反馈都有回应。' },
+  { v: '工程师思维', ve: '📊', k: 'gap', fe: '🤯', fn: '拍脑袋精', tip: '拍脑袋精忽快忽慢没规律,用 📷 持续观察、稳定输出', pe: '📷', pn: '手机影像', pd: '用反复验证和细致调校,打磨每一次成像体验。' },
+  { v: '主人翁精神', ve: '🙋', k: 'shirk', fe: '🙅', fn: '这事不归我', tip: '它会把问题甩到隔壁车道,每条车道都要有人负责', pe: '🤖', pn: '扫地机器人', pd: '像对待自己的家一样,主动把角落都照顾到。' },
+  { v: '信任第一', ve: '🤝', k: 'fog', fe: '🌫️', fn: '猜疑迷雾', tip: '迷雾会让身边设备失灵,用 💡 照亮、用 📶 稳住', pe: '📶', pn: '小米路由器', pd: '稳定可靠,让家里的连接值得托付。' },
+  { v: '共创共识', ve: '💡', k: 'hole', fe: '🕳️', fn: '会议黑洞', tip: '会议黑洞吞掉子弹,别只顾开会,让 🤖 直接冲过去清理', pe: '🏠', pn: '米家互联', pd: '设备彼此联动、协同配合,整体体验才更好。' },
+  { v: '结果导向', ve: '🎯', k: 'ghost', fe: '👻', fn: '过程幻影', tip: '它忽隐忽现、只热闹没结果,盯紧结果,在它现身时输出', pe: '⌚', pn: '小米手环', pd: '关注真正的健康结果,而不只是记录过程。' },
+  { v: '坚韧乐观', ve: '💪', k: 'gloom', fe: '☁️', fn: '丧气云', tip: '丧气云会拖慢身边设备,用 ⌚ 光环给大家鼓劲', pe: '🚗', pn: '小米汽车', pd: '遇到难题不退缩,保持乐观,一步步把它解决。' },
+  { v: '持续成长', ve: '🌱', k: 'slime', fe: '🟢', fn: '舒适区史莱姆', tip: '史莱姆被打会分裂,升级设备、持续成长才清得干净', pe: '🔊', pn: '小爱同学', pd: '越用越懂你,在一次次互动中持续学习和进步。' }
+];
+const LET = [
+  { q: '摄像头半夜误报吓我一跳,睡眠都被打断了……', bad: '误报是正常现象,请自行调低灵敏度。', good: '半夜被吓到一定很难受,抱歉!我帮你一起看下灵敏度和免打扰时段,并把这次误报反馈给团队。', why: '先接住用户的情绪,再给具体办法,并承诺反馈改进,用户才会把你当朋友。' },
+  { q: '扫地机器人总被地毯边缘卡住,家里老人不会处理……', bad: '请阅读说明书第 12 页。', good: '让老人家操心了,抱歉。我发你一个很短的图文步骤,也可以约一次远程指导;卡住的地方我们会记录下来改进。', why: '站在用户的处境想问题,给出对方真能用上的帮助,而不是把责任推回去。' },
+  { q: '晚上孩子上网课,路由器总是掉线,急死了!', bad: '建议重启路由器,过会儿再试。', good: '孩子上课被打断太着急了,抱歉!我先陪你排查一下:位置、信道和连接设备数,同时给你一个应急方案。', why: '先理解用户的紧迫感,再一起排查,而不是一句话打发。' },
+  { q: '我对小爱说"关灯",它却把灯打开了……', bad: '可能是您口音问题,请说标准一点。', good: '抱歉让你折腾了!我们把这条语音记录标记出来改进,也教你设置一个更稳的"关灯"指令。', why: '不把问题归咎于用户,承认不足并给出改进动作,是交朋友的基本态度。' },
+  { q: '手环的提醒太频繁,晚上也震,能不能按我的作息来?', bad: '这是默认设置,无法修改。', good: '谢谢你告诉我们真实感受!你可以在设置里为不同时段自定义提醒,我们也会把"更灵活的作息"记进需求。', why: '把用户的反馈当成改进的礼物,既解决眼前问题又让声音被听见。' },
+  { q: '想让灯和窗帘一起联动,但设置页面我看不明白……', bad: '功能都在 App 里,请自己研究。', good: '这个设置确实容易迷路,抱歉!我一步步带你配置一遍,同时把"不好懂"的地方反馈给产品同事。', why: '用户看不懂,首先是产品要改进;耐心陪伴能把用户变成朋友。' }
+];
+const MATES = ['小王', '阿杰', 'Lily', '老张', '小美', 'Tom', '阿华', 'Jack', '小李', 'Amy', '大刘', 'Kate'];
+
+let G, M = null, tickN = 0, selTool = null, selCell = null, bot = {}, AC = null, muted = false, lastSfx = {}, waitN = 0;
+
+function newGame() {
+  G = { state: 'idle', wave: 0, held: 0, energy: 200, trust: 5, links: [], linkCount: 0, linkSeen: {},
+    grid: Array.from({ length: ROWS }, () => Array(COLS).fill(null)), devs: [], enemies: [], bullets: [], dashes: [], fx: [],
+    cards: [], t: 0, pas: 0, speed: 1, boost: 1, shake: 0, banner: null, spawnL: [], spawnI: 0, waveT: 0, er: Math.random, letter: null, kills: 0, anim: 0, lettersSeen: [], demoSkip: false };
+  selCell = null; M = null;
+  bot = { deploy: false, next: false, nextOnce: false, upg: false, clear: false, letter: true };
+  $('d3').textContent = '⏩ 速度 ×1';
+  hideModal(); refreshUI();
+}
+
+/* ---------- 音效 ---------- */
+function tone(f, d, type, v, f2) {
+  if (muted) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+    g.gain.setValueAtTime(v || .08, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + d);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + d + .02);
+  } catch (x) { }
+}
+function sfx(k) {
+  const n = performance.now(); if (lastSfx[k] && n - lastSfx[k] < 70) return; lastSfx[k] = n;
+  if (k === 'place') { tone(520, .1, 'triangle', .1, 780); }
+  else if (k === 'shoot') tone(900, .06, 'square', .025, 500);
+  else if (k === 'kill') tone(300, .12, 'sawtooth', .05, 90);
+  else if (k === 'breach') { tone(160, .35, 'sawtooth', .13, 50); }
+  else if (k === 'coin') tone(1200, .08, 'sine', .04, 1500);
+  else if (k === 'win') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle', .1), i * 140));
+  else if (k === 'lose') [400, 300, 200].forEach((f, i) => setTimeout(() => tone(f, .3, 'sawtooth', .08), i * 180));
+  else if (k === 'ui') tone(660, .07, 'triangle', .06);
+}
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+let toastT = 0;
+function toast(s) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 1800); }
+function showModal(html, kind) { $('obox').innerHTML = html; $('ov').style.display = 'flex'; M = kind; waitN = 0; }
+function hideModal() { $('ov').style.display = 'none'; M = null; }
+
+/* ---------- 设备与互联 ---------- */
+function placeDev(t, r, c, free) {
+  if (G.grid[r][c]) return false;
+  const cost = DEV[t].cost;
+  if (!free && G.energy < cost) return false;
+  if (!free) G.energy -= cost;
+  const d = { t, r, c, lv: 1, hp: DEV[t].hp, maxhp: DEV[t].hp, cd: t === 'plug' ? 3 : 0, adj: {}, boost: 0, fog: false, gloom: false, pulse: 0 };
+  G.grid[r][c] = d; G.devs.push(d);
+  recalc(true); sfx('place');
+  G.fx.push({ ring: 1, x: cxOf(c), y: cyOf(r), r: 4, t: 0, life: .4, col: '255,105,0' });
+  return true;
+}
+function removeDev(d, refund) {
+  G.grid[d.r][d.c] = null; G.devs = G.devs.filter(x => x !== d);
+  if (selCell === d) selCell = null;
+  if (refund) G.energy += Math.floor(DEV[d.t].cost * (d.lv === 2 ? 0.5 * 2.2 : 0.5));
+  recalc(false);
+}
+function upCost(d) { return Math.round(DEV[d.t].cost * 1.2); }
+function upgradeDev(d) {
+  if (d.lv >= 2) return toast('已是最高等级');
+  const c = upCost(d); if (G.energy < c) return toast('电量不足');
+  G.energy -= c; d.lv = 2; recalc(false); sfx('place');
+  G.fx.push({ txt: '⬆ 持续成长', x: cxOf(d.c), y: cyOf(d.r) - 20, t: 0, life: 1, col: '#c50' });
+}
+function recalc(announce) {
+  G.links = [];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const d of G.devs) {
+    d.adj = { router: 0, xiaoai: 0, band: 0, lamp: 0, n: 0 }; d.boost = 0;
+    for (const [dr, dc] of dirs) {
+      const r = d.r + dr, c = d.c + dc;
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
+      const n = G.grid[r][c]; if (!n || n.t === d.t) continue;
+      d.adj[n.t] = 1; d.adj.n++;
+      if (n.t === 'band') d.boost += n.lv === 2 ? 0.5 : 0.3;
+      if (d.r < n.r || (d.r === n.r && d.c < n.c)) {
+        G.links.push([d, n]);
+        const key = d.r + ',' + d.c + d.t + '-' + n.r + ',' + n.c + n.t;
+        if (!G.linkSeen[key]) { G.linkSeen[key] = 1; G.linkCount++; if (announce) { G.fx.push({ txt: '🔗 互联', x: (cxOf(d.c) + cxOf(n.c)) / 2, y: (cyOf(d.r) + cyOf(n.r)) / 2 - 8, t: 0, life: 1, col: '#e60' }); if (G.linkCount === 1) toast('🔗 共创共识:互联越多越强'); } }
+      }
+    }
+    const nm = DEV[d.t].hp * (d.lv === 2 ? 1.5 : 1) * (d.adj.router && d.t !== 'router' ? 1.3 : 1);
+    if (nm > d.maxhp) { d.hp += nm - d.maxhp; d.maxhp = nm; } else { d.maxhp = nm; d.hp = Math.min(d.hp, nm); }
+  }
+}
+function lampR(l) { return (l.lv === 2 ? 3.2 : 2.2) * CW; }
+function lit(x, y) { for (const l of G.devs) if (l.t === 'lamp' && Math.hypot(x - cxOf(l.c), y - cyOf(l.r)) <= lampR(l)) return true; return false; }
+
+/* ---------- 波次 ---------- */
+function genWave(n) {
+  const R = mulberry32(SEED * 31 + n * 7919), L = [];
+  const cnt = 6 + n * 3, span = 10 + n * 1.2;
+  const pool = ['bug'];
+  if (n >= 2) pool.push('lag', 'pop', 'bug');
+  if (n >= 3) pool.push('spy', 'spy');
+  if (n >= 5) pool.push('lag', 'pop');
+  for (let i = 0; i < cnt; i++) L.push({ t: 2 + R() * span, lane: Math.floor(R() * ROWS), k: pool[Math.floor(R() * pool.length)] });
+  const ne = n === 8 ? 3 : n >= 5 ? 2 : 1;
+  for (let j = 0; j < ne; j++) L.push({ t: span * (0.3 + 0.4 * R()), lane: Math.floor(R() * ROWS), k: WAVES[n - 1].k, elite: 1 });
+  L.sort((a, b) => a.t - b.t); return L;
+}
+function mkEnemy(k, lane, x, o) {
+  o = o || {};
+  const n = G.wave, sc = 1 + 0.1 * (n - 1);
+  let e;
+  if (EN[k]) { const b = EN[k]; e = { k, e: b.e, n: b.n, hp: b.hp * sc, sp: b.sp, dps: b.dps, s: b.s }; }
+  else { const w = WAVES[n - 1]; e = { k, e: w.fe, n: w.fn, hp: 300 + 100 * n, sp: 7, dps: 40, s: 34, elite: 1 }; }
+  if (o.hp) e.hp = o.hp;
+  e.max = e.hp; e.lane = lane; e.x = x; e.y = cyOf(lane); e.t = 0; e.slow = 0; e.sm = 1; e.nx = 1.5; e.gen = o.gen || 0; e.flash = 0; e.hidden = false;
+  if (o.s) e.s = o.s;
+  return e;
+}
+function startWave() {
+  if (G.state !== 'idle' && G.state !== 'between') return;
+  G.wave++; const w = WAVES[G.wave - 1];
+  G.spawnL = genWave(G.wave); G.spawnI = 0; G.waveT = 0; G.state = 'play';
+  G.er = mulberry32(SEED + G.wave * 13);
+  G.banner = { t: 3.2, l1: '第 ' + G.wave + ' 波 · ' + w.v + ' ' + w.ve, l2: w.tip };
+  if (bot.clear) G.energy += 600;
+  bot.nextOnce = false; sfx('ui'); refreshUI();
+}
+function waveCleared() {
+  G.held = G.wave; G.cards.push(G.wave - 1); G.state = 'between'; G.energy += 50;
+  sfx('coin');
+  let li = -1;
+  if (Math.random() < 0.6) { const left = LET.map((_, i) => i).filter(i => G.lettersSeen.indexOf(i) < 0); if (left.length) li = left[Math.floor(Math.random() * left.length)]; }
+  if (li >= 0) { G.lettersSeen.push(li); showLetter(li); } else showCard();
+  refreshUI();
+}
+function showLetter(i) {
+  const L = LET[i], flip = Math.random() < 0.5;
+  const opts = flip ? [L.good, L.bad] : [L.bad, L.good];
+  G.letter = { i, good: flip ? 0 : 1, opts };
+  showModal('<div class="big">💌</div><h3 style="margin:2px">米粉来信</h3><div style="text-align:left;background:#fff6e8;border-radius:10px;padding:8px 10px;margin:6px 0">「' + L.q + '」</div><div style="font-size:12px;color:#765">选一个回复(回得好,米粉信任 +1)</div>' +
+    '<button class="opt" data-i="0">A. ' + opts[0] + '</button><button class="opt" data-i="1">B. ' + opts[1] + '</button><div style="font-size:11px;color:#a98">来信为演示虚构</div>', 'letter');
+  document.querySelectorAll('#obox .opt').forEach(b => b.onclick = () => letterPick(+b.dataset.i));
+}
+function letterPick(i) {
+  if (M !== 'letter') return;
+  const L = LET[G.letter.i], ok = i === G.letter.good;
+  if (ok && G.trust < 5) G.trust++;
+  G.fx.push({ txt: ok ? '❤ +1' : '…', x: 40, y: 40, t: 0, life: 1.2, col: '#d22' });
+  showModal('<div class="big">' + (ok ? '💖' : '🤔') + '</div><h3 style="margin:2px">' + (ok ? '回得好!米粉信任 +1' : '还可以更好') + '</h3>' +
+    '<div style="text-align:left;font-size:13px"><b>更好的回法:</b><div style="background:#f0fff0;border-radius:10px;padding:6px 10px;margin:4px 0">' + L.good + '</div>' +
+    '<span class="tag">和用户交朋友 🎧</span> ' + L.why + '</div><div style="font-size:11px;color:#a98;margin-top:4px">来信为演示虚构</div><button class="main" id="lc">继续</button>', 'letterRes');
+  $('lc').onclick = showCard; refreshUI();
+}
+function showCard() {
+  const n = G.wave, w = WAVES[n - 1], last = n >= 8;
+  showModal('<div style="font-size:12px;color:#a60">第 ' + n + ' 波守住了!解锁产品图鉴</div><div class="big">' + w.pe + '</div><h3 style="margin:2px">' + w.pn + '</h3><div><span class="tag">' + w.ve + ' ' + w.v + '</span></div><div style="margin:6px 0;font-size:14px">' + w.pd + '</div><div style="font-size:12px;color:#765">被击退的反面角色:' + w.fe + ' ' + w.fn + '</div>' +
+    '<button class="main" id="cc">' + (last ? '🏆 查看战报' : '好,准备下一波') + '</button>', 'card');
+  $('cc').onclick = cardDone;
+}
+function cardDone() { if (M !== 'card') return; hideModal(); if (G.wave >= 8) finishGame(true); else refreshUI(); }
+function finishGame(win) {
+  G.state = 'over'; G.win = win;
+  if (win) { bot = {}; }
+  sfx(win ? 'win' : 'lose'); refreshUI();
+  showResult(win);
+}
+function titleOf(win) {
+  if (win) return G.trust >= 5 ? '全屋守护神' : G.trust >= 3 ? '金牌守护者' : '险胜守门员';
+  return G.held >= 5 ? '守家老兵' : G.held >= 2 ? '守护新秀' : '守护见习生';
+}
+function showResult(win) {
+  const dex = WAVES.map((w, i) => '<span style="font-size:24px;' + (G.cards.indexOf(i) >= 0 ? '' : 'filter:grayscale(1) opacity(.25)') + '">' + w.pe + '</span>').join(' ');
+  showModal('<div class="big">' + (win ? '🏆' : '💔') + '</div><h3 style="margin:2px">' + (win ? '胜利!全屋守护成功' : '家被攻破了…') + '</h3>' +
+    '<div style="font-size:20px;color:#e60;font-weight:700;margin:2px">称号:' + titleOf(win) + '</div>' +
+    '<div style="text-align:left;font-size:14px;background:#fff6e8;border-radius:10px;padding:8px 12px;margin:6px 0">🛡 守住波数:<b>' + G.held + ' / 8</b><br>❤ 剩余米粉信任:<b>' + G.trust + ' / 5</b><br>🔗 米家互联次数:<b>' + G.linkCount + '</b><br>👾 击退怪物:<b>' + G.kills + '</b></div>' +
+    '<div style="margin:4px 0">' + dex + '</div><div style="font-size:11px;color:#987">📅 今日种子 ' + SEED + '</div>' +
+    '<button class="main" id="rp">🖼 下载战报海报</button><button id="ra">🔁 再玩一次</button><button id="rc">关闭</button>', 'result');
+  $('rp').onclick = downloadPoster; $('ra').onclick = newGame; $('rc').onclick = hideModal;
+}
+function downloadPoster() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 800; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 540, 800); g.addColorStop(0, '#ffb347'); g.addColorStop(.5, '#ff7a1a'); g.addColorStop(1, '#ff5400');
+  x.fillStyle = g; x.fillRect(0, 0, 540, 800);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
+  x.font = 'bold 36px sans-serif'; x.fillText('米家塔防 · 守护全屋', 270, 70);
+  x.font = '16px sans-serif'; x.fillText('用价值观和小米设备,守住用户的家', 270, 110);
+  x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.roundRect ? x.roundRect(40, 140, 460, 300, 24) : x.rect(40, 140, 460, 300); x.fill();
+  x.fillStyle = '#c50'; x.font = '18px sans-serif'; x.fillText('我的称号', 270, 180);
+  x.fillStyle = '#ff5400'; x.font = 'bold 48px sans-serif'; x.fillText(titleOf(G.win), 270, 235);
+  x.fillStyle = '#543'; x.font = '22px sans-serif';
+  x.fillText('守住波数  ' + G.held + ' / 8', 270, 300); x.fillText('剩余米粉信任  ' + G.trust + ' / 5', 270, 340);
+  x.fillText('米家互联次数  ' + G.linkCount, 270, 380); x.fillText(G.win ? '🏆 全部 8 波守住' : '💔 再接再厉', 270, 415);
+  x.fillStyle = '#fff'; x.font = 'bold 20px sans-serif'; x.fillText('米家产品图鉴 ' + G.cards.length + ' / 8', 270, 480);
+  WAVES.forEach((w, i) => { const px = 105 + (i % 4) * 110, py = 545 + Math.floor(i / 4) * 100; x.globalAlpha = G.cards.indexOf(i) >= 0 ? 1 : .3; x.font = '44px ' + EMF; x.fillText(w.pe, px, py); x.font = '14px sans-serif'; x.fillText(w.pn, px, py + 38); });
+  x.globalAlpha = 1; x.font = '14px sans-serif'; x.fillText('每日种子 ' + SEED + ' · 来信为演示虚构', 270, 760);
+  const a = document.createElement('a'); a.download = '米家塔防战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+
+/* ---------- 战斗 ---------- */
+function dmgEnemy(e, d, src) {
+  if (e.dead) return;
+  if (e.k === 'ghost' && (e.t % 4) < 1.5) return;
+  if (e.hidden && src !== 'cam') return;
+  if (e.k === 'closed' && e.slow <= 0) d *= 0.5;
+  e.hp -= d; e.flash = .1;
+  if (e.hp <= 0) killEnemy(e);
+}
+function killEnemy(e) {
+  e.dead = true; G.kills++; sfx('kill');
+  G.fx.push({ ring: 1, x: e.x, y: e.y, r: 4, t: 0, life: .3, col: '255,200,0' });
+  if (e.k === 'slime' && e.gen < 2) {
+    for (let i = 0; i < 2; i++) { const s = mkEnemy('slime', e.lane, e.x + (i ? 10 : -10), { hp: e.max * 0.5, gen: e.gen + 1, s: e.s * 0.8 }); s.sp = e.sp * 1.15; G.enemies.push(s); }
+  }
+}
+function step(dt) {
+  G.t += dt; G.waveT += dt;
+  G.pas += dt; if (G.pas >= 3) { G.pas -= 3; G.energy += 5; }
+  // 出怪
+  while (G.spawnI < G.spawnL.length && G.spawnL[G.spawnI].t <= G.waveT) { const s = G.spawnL[G.spawnI++]; G.enemies.push(mkEnemy(s.k, s.lane, W + 12)); }
+  // 环境
+  for (const d of G.devs) { d.fog = false; d.gloom = false; }
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    if (e.k === 'fog' || e.k === 'gloom') for (const d of G.devs) {
+      const dist = Math.hypot(d.c * CW + GX + CW / 2 - e.x, cyOf(d.r) - e.y);
+      if (e.k === 'fog' && dist < 85) d.fog = true;
+      if (e.k === 'gloom' && dist < 100) d.gloom = true;
+    }
+    if (e.k === 'spy') {
+      const ph = e.t % 5; let rv = ph >= 3.2;
+      if (!rv) { if (lit(e.x, e.y)) rv = true; else for (const d of G.devs) if (d.t === 'router' && Math.hypot(cxOf(d.c) - e.x, cyOf(d.r) - e.y) < 70) { rv = true; break; } }
+      e.hidden = !rv;
+    }
+  }
+  for (const d of G.devs) if (d.fog && lit(cxOf(d.c), cyOf(d.r))) d.fog = false;
+  // 设备
+  for (const d of G.devs.slice()) {
+    if (d.fog) continue;
+    const rate = (d.gloom ? 0.6 : 1) * (1 + d.boost);
+    d.cd -= dt * rate; const x0 = cxOf(d.c), lane = d.r;
+    const inLane = G.enemies.filter(e => !e.dead && Math.round(e.lane) === lane && e.x > x0 - 6 && e.x <= W + 4);
+    if (d.t === 'plug') { if (d.cd <= 0) { d.cd = d.lv === 2 ? 5 : 7; const a = d.lv === 2 ? 35 : 25; G.energy += a; G.fx.push({ txt: '+' + a, x: x0, y: cyOf(lane) - 12, t: 0, life: .9, col: '#e90' }); sfx('coin'); } }
+    else if (d.t === 'cam') {
+      if (d.cd <= 0 && inLane.length) {
+        d.cd = 1.4; G.bullets.push({ x: x0 + 14, r: lane, dmg: 20 * (d.lv === 2 ? 1.5 : 1) * (d.adj.lamp ? 1.25 : 1) * G.boost, slow: !!d.adj.xiaoai }); sfx('shoot');
+      }
+    } else if (d.t === 'xiaoai') {
+      const rg = (d.lv === 2 ? 5 : 3) * CW;
+      if (d.cd <= 0) {
+        const tg = G.enemies.filter(e => !e.dead && !e.hidden && Math.abs(e.lane - lane) <= (d.lv === 2 ? 1.2 : 0.5) && e.x > x0 - 6 && e.x < x0 + rg);
+        if (tg.length) { d.cd = 2.2; tg.forEach(e => e.slow = 2.5); G.fx.push({ ring: 1, x: x0, y: cyOf(lane), r: 6, t: 0, life: .6, col: '60,140,255', maxr: rg }); tone(260, .2, 'sine', .04, 400); }
+      }
+    } else if (d.t === 'robot') {
+      if (d.cd <= 0) {
+        const vis = inLane.filter(e => !e.hidden);
+        if (vis.length >= 2 || vis.some(e => e.x < x0 + 4 * CW)) { d.cd = d.lv === 2 ? 17 : 25; G.dashes.push({ x: x0, r: lane, dmg: (d.lv === 2 ? 400 : 250) * G.boost, hit: [] }); tone(200, .5, 'sawtooth', .05, 500); }
+      }
+    }
+  }
+  // 清扫
+  for (const s of G.dashes) {
+    s.x += 360 * dt;
+    for (const e of G.enemies) if (!e.dead && !s.hit.includes(e) && Math.round(e.lane) === s.r && Math.abs(e.x - s.x) < 14 && !e.hidden) { s.hit.push(e); dmgEnemy(e, s.dmg * (e.elite ? 0.5 : 1), 'dash'); }
+  }
+  G.dashes = G.dashes.filter(s => s.x < W + 30);
+  // 子弹
+  for (const b of G.bullets) {
+    b.x += 230 * dt; const by = cyOf(b.r);
+    for (const e of G.enemies) if (!e.dead && e.k === 'hole' && Math.hypot(b.x - e.x, by - e.y) < 64 && !b.chk && (b.chk = 1) && Math.random() < 0.6) { b.dead = true; G.fx.push({ txt: '被吞', x: b.x, y: by - 8, t: 0, life: .5, col: '#555' }); break; }
+    if (b.dead) continue;
+    for (const e of G.enemies) if (!e.dead && Math.abs(e.y - by) < 22 && Math.abs(e.x - b.x) < 10) {
+      if (e.k === 'ghost' && (e.t % 4) < 1.5) continue;
+      dmgEnemy(e, b.dmg, 'cam'); if (b.slow) e.slow = 1.5; b.dead = true; break;
+    }
+  }
+  G.bullets = G.bullets.filter(b => !b.dead && b.x < W + 20);
+  // 敌人
+  for (const e of G.enemies.slice()) {
+    if (e.dead) continue;
+    e.t += dt; e.slow -= dt; if (e.flash > 0) e.flash -= dt;
+    if (e.k === 'gap' && e.t > e.nx) { e.nx = e.t + 1.5; e.sm = G.er() < 0.5 ? 0.4 : 2.2; }
+    if (e.k === 'shirk' && e.t > e.nx) { e.nx = e.t + 4; const nl = e.lane + (G.er() < 0.5 ? -1 : 1); if (nl >= 0 && nl < ROWS) { e.lane = nl; G.fx.push({ txt: '不归我!', x: e.x, y: e.y - 20, t: 0, life: .8, col: '#a33' }); } }
+    e.y += (cyOf(e.lane) - e.y) * Math.min(1, dt * 6);
+    const spd = e.sp * (e.slow > 0 ? 0.5 : 1) * e.sm;
+    let blocked = null;
+    if (!e.hidden) { const col = Math.floor((e.x - 8 - GX) / CW); if (col >= 0 && col < COLS) blocked = G.grid[Math.round(e.lane)][col]; }
+    if (blocked) { blocked.hp -= e.dps * dt; if (blocked.hp <= 0) { removeDev(blocked, false); G.fx.push({ txt: '💥', x: cxOf(blocked.c), y: cyOf(blocked.r), t: 0, life: .5, col: '#a00' }); } }
+    else e.x -= spd * dt;
+    if (e.x < GX - 2) {
+      e.dead = true; G.trust--; G.shake = .4; sfx('breach'); G.fx.push({ txt: '💔 -1 信任', x: 50, y: e.y, t: 0, life: 1.2, col: '#d00' });
+      if (G.trust <= 0) { G.trust = 0; G.enemies = G.enemies.filter(z => !z.dead); finishGame(false); return; }
+    }
+  }
+  G.enemies = G.enemies.filter(e => !e.dead);
+  if (G.spawnI >= G.spawnL.length && !G.enemies.length && G.state === 'play') waveCleared();
+}
+
+/* ---------- 绘制 ---------- */
+function txt(s, x, y, sz) { ctx.font = sz + 'px ' + EMF; ctx.fillText(s, x, y); }
+function hpbar(x, y, w, p, col) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - w / 2, y, w, 3); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, p), 3); }
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - .5) * 6, (Math.random() - .5) * 6);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let r = 0; r < ROWS; r++) {
+    ctx.fillStyle = r % 2 ? '#f1dcb4' : '#f7e9cc'; ctx.fillRect(GX, r * CH, W - GX, CH);
+    for (let c = 0; c < COLS; c++) if ((r + c) % 2) { ctx.fillStyle = 'rgba(160,110,50,.07)'; ctx.fillRect(GX + c * CW, r * CH, CW, CH); }
+    ctx.fillStyle = '#ffcf99'; ctx.fillRect(0, r * CH, GX, CH); txt('🚪', GX / 2, cyOf(r), 18);
+  }
+  ctx.strokeStyle = 'rgba(160,110,50,.2)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let r = 1; r < ROWS; r++) { ctx.moveTo(0, r * CH); ctx.lineTo(W, r * CH); } ctx.stroke();
+  // 灯光
+  for (const l of G.devs) if (l.t === 'lamp') { ctx.fillStyle = 'rgba(255,240,150,.25)'; ctx.beginPath(); ctx.arc(cxOf(l.c), cyOf(l.r), lampR(l), 0, 7); ctx.fill(); }
+  // 互联
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,105,0,.75)'; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -G.anim * 14;
+  for (const [a, b] of G.links) { ctx.beginPath(); ctx.moveTo(cxOf(a.c), cyOf(a.r)); ctx.lineTo(cxOf(b.c), cyOf(b.r)); ctx.stroke(); }
+  ctx.setLineDash([]);
+  for (const [a, b] of G.links) { ctx.fillStyle = '#ff6900'; ctx.beginPath(); ctx.arc((cxOf(a.c) + cxOf(b.c)) / 2, (cyOf(a.r) + cyOf(b.r)) / 2, 3, 0, 7); ctx.fill(); }
+  // 设备
+  for (const d of G.devs) {
+    const x = cxOf(d.c), y = cyOf(d.r);
+    if (selCell === d) { ctx.strokeStyle = '#ff6900'; ctx.lineWidth = 2; ctx.strokeRect(x - CW / 2 + 1, y - CH / 2 + 1, CW - 2, CH - 2); }
+    ctx.globalAlpha = d.fog ? .35 : (d.t === 'robot' && d.cd > 0 ? .6 : 1);
+    txt(DEV[d.t].e, x, y - 2, d.t === 'router' ? 28 : 26);
+    ctx.globalAlpha = 1;
+    if (d.fog) txt('🌫️', x, y - 2, 20);
+    if (d.gloom) txt('💧', x + 12, y - 16, 10);
+    if (d.lv === 2) txt('⭐', x + 14, y + 14, 10);
+    if (d.t === 'band') { ctx.strokeStyle = 'rgba(255,105,0,' + (.3 + .2 * Math.sin(G.anim * 4)) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.stroke(); }
+    if (d.hp < d.maxhp - .5) hpbar(x, y + 22, 28, d.hp / d.maxhp, '#3b3');
+  }
+  for (const s of G.dashes) txt('🤖', s.x, cyOf(s.r), 26);
+  // 敌人
+  for (const e of G.enemies) {
+    ctx.save();
+    ctx.globalAlpha = e.hidden ? .22 : (e.k === 'ghost' && (e.t % 4) < 1.5 ? .4 : 1);
+    if (e.flash > 0) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 10; }
+    if (e.slow > 0) { ctx.fillStyle = 'rgba(80,150,255,.3)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.s * .6, 0, 7); ctx.fill(); }
+    if (e.k === 'hole') { ctx.strokeStyle = 'rgba(60,0,90,.25)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(e.x, e.y, 70, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (e.k === 'fog' || e.k === 'gloom') { ctx.fillStyle = e.k === 'fog' ? 'rgba(150,150,160,.18)' : 'rgba(80,100,150,.15)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.k === 'fog' ? 85 : 100, 0, 7); ctx.fill(); }
+    txt(e.e, e.x, e.y - 2, e.s);
+    ctx.restore();
+    ctx.textAlign = 'center';
+    if (e.hp < e.max - .5 || e.elite) hpbar(e.x, e.y - e.s / 2 - 5, e.elite ? 30 : 22, e.hp / e.max, e.elite ? '#e33' : '#d55');
+    if (e.elite && e.gen === 0) { ctx.fillStyle = '#512'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(e.n, e.x, e.y + e.s / 2 + 3); }
+  }
+  // 子弹
+  for (const b of G.bullets) { ctx.fillStyle = b.slow ? '#3a8cff' : '#ff5400'; ctx.beginPath(); ctx.arc(b.x, cyOf(b.r) - 3, 3.2, 0, 7); ctx.fill(); }
+  // 特效
+  for (const f of G.fx) {
+    const p = f.t / f.life;
+    if (f.ring) { ctx.strokeStyle = 'rgba(' + f.col + ',' + (1 - p) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + p * (f.maxr ? f.maxr : 24), 0, 7); ctx.stroke(); }
+    else { ctx.globalAlpha = 1 - p * p; ctx.fillStyle = f.col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(f.txt, f.x, f.y - p * 14); ctx.globalAlpha = 1; }
+  }
+  // 选择工具时高亮空格
+  if (selTool) { ctx.fillStyle = 'rgba(255,105,0,.08)'; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!G.grid[r][c]) ctx.fillRect(GX + c * CW + 1, r * CH + 1, CW - 2, CH - 2); }
+  ctx.restore();
+  // 横幅
+  if (G.banner) {
+    const b = G.banner, a = Math.min(1, b.t * 2, (3.2 - b.t) * 4);
+    ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = 'rgba(40,20,5,.82)'; ctx.fillRect(0, H / 2 - 36, W, 72);
+    ctx.fillStyle = '#ffb347'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(b.l1, W / 2, H / 2 - 12, 340);
+    ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(b.l2, W / 2, H / 2 + 16, 340);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- UI ---------- */
+function setH(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; return true; } return false; }
+function refreshUI() {
+  let hs = ''; for (let i = 0; i < 5; i++) hs += i < G.trust ? '❤️' : '🖤';
+  setH($('hud'), '<span>⚡ ' + Math.floor(G.energy) + '</span><span>' + hs + '</span><span>第 ' + Math.max(1, G.state === 'play' ? G.wave : Math.min(8, G.wave + 1)) + '/8 波</span><span>🔗 ' + G.linkCount + '</span>');
+  const nb = $('next');
+  if (G.state === 'idle' || G.state === 'between') { nb.disabled = false; nb.textContent = '▶ 开始第 ' + (G.wave + 1) + ' 波'; }
+  else if (G.state === 'play') { nb.disabled = true; nb.textContent = '⚔ 第 ' + G.wave + ' 波进行中…'; }
+  else { nb.disabled = false; nb.textContent = '🔁 再玩一次'; }
+  if (!$('pal').children.length) {
+    $('pal').innerHTML = DKEYS.map(k => '<div class="pb" data-k="' + k + '"><b>' + DEV[k].e + '</b>' + DEV[k].n.replace('扫地机器人', '扫地机').replace('充电插座', '插座') + '<br>⚡' + DEV[k].cost + '</div>').join('');
+    document.querySelectorAll('.pb').forEach(el => el.onclick = () => { selTool = selTool === el.dataset.k ? null : el.dataset.k; selCell = null; sfx('ui'); refreshUI(); if (selTool) toast(DEV[selTool].e + ' ' + DEV[selTool].d); });
+  }
+  document.querySelectorAll('.pb').forEach(el => { el.classList.toggle('sel', selTool === el.dataset.k); el.classList.toggle('no', G.energy < DEV[el.dataset.k].cost); });
+  const s = $('sel');
+  if (selCell && G.grid[selCell.r][selCell.c] === selCell) {
+    const d = selCell, de = DEV[d.t];
+    if (setH(s, '<b>' + de.e + ' ' + de.n + ' Lv' + d.lv + '</b> · 血量 ' + Math.ceil(d.hp) + '/' + Math.round(d.maxhp) + '<br><span style="color:#765">' + de.d + (d.adj.n ? ' · 已互联 ' + d.adj.n : '') + '</span><br>' +
+      '<button id="bu"' + (d.lv >= 2 ? ' disabled' : '') + '>⬆ 升级 ⚡' + upCost(d) + '</button><button id="br">🗑 移除 +⚡' + Math.floor(de.cost * (d.lv === 2 ? 1.1 : 0.5)) + '</button>')) {
+      $('bu').onclick = () => { upgradeDev(selCell); refreshUI(); };
+      $('br').onclick = () => { const d2 = selCell; removeDev(d2, true); sfx('ui'); refreshUI(); };
+    }
+  } else if (selTool) setH(s, '已选 <b>' + DEV[selTool].e + ' ' + DEV[selTool].n + '</b>(⚡' + DEV[selTool].cost + '),点击格子摆放;再点一次设备取消选择。<br><span style="color:#765">' + DEV[selTool].d + '</span>');
+  else { selCell = null; setH(s, '点上方设备选择,再点格子摆放。点已摆放的设备可升级或移除。'); }
+  const n = G.cards.length; $('dexN').textContent = n + '/8'; $('dexB').style.width = (n / 8 * 100) + '%';
+  if (setH($('dex'), WAVES.map((w, i) => '<div class="fc' + (G.cards.indexOf(i) >= 0 ? ' on' : '') + '" data-i="' + i + '"><b>' + w.pe + '</b>' + (G.cards.indexOf(i) >= 0 ? w.pn : '???') + '</div>').join(''))) document.querySelectorAll('.fc').forEach(el => el.onclick = () => { const i = +el.dataset.i; if (G.cards.indexOf(i) >= 0) toast(WAVES[i].pe + ' ' + WAVES[i].pn + '(' + WAVES[i].v + '):' + WAVES[i].pd); else toast('守住第 ' + (i + 1) + ' 波解锁'); });
+  $('dstat').textContent = (bot.clear ? '🏁 自动通关中 ' : bot.deploy ? '🤖 自动布防中 ' : '') + (G.speed > 1 ? '⏩×' + G.speed : '');
+}
+cv.addEventListener('pointerdown', ev => {
+  if (M) return;
+  const rc = cv.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W, y = (ev.clientY - rc.top) / rc.height * H;
+  const c = Math.floor((x - GX) / CW), r = Math.floor(y / CH);
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+  const d = G.grid[r][c];
+  if (d) { selCell = d; selTool = null; sfx('ui'); }
+  else if (selTool) { if (!placeDev(selTool, r, c)) toast('电量不足,需要 ⚡' + DEV[selTool].cost); }
+  else selCell = null;
+  refreshUI();
+});
+$('next').onclick = () => { if (G.state === 'over') newGame(); else startWave(); };
+
+/* ---------- 演示模式 ---------- */
+const PLAN = [];
+(function () {
+  const rows = [2, 1, 3, 0, 4];
+  const layers = [['plug', 0], ['cam', 1], ['router', 6], ['xiaoai', 2], ['cam', 3], ['band', 4], ['x', 5], ['router', 7]];
+  for (const [t, c] of layers) for (const r of rows) PLAN.push({ t: t === 'x' ? (r % 2 === 0 ? 'robot' : 'lamp') : t, r, c });
+})();
+function botStep() {
+  if (M) {
+    waitN++; if (waitN < 10) return;
+    if (M === 'letter' && bot.letter) letterPick(G.letter.good);
+    else if (M === 'letterRes' && bot.letter) $('lc').click();
+    else if (M === 'card' && bot.next) cardDone();
+    return;
+  }
+  if (tickN % 3) return;
+  if (bot.deploy) {
+    for (const p of PLAN) if (!G.grid[p.r][p.c]) { if (G.energy >= DEV[p.t].cost) placeDev(p.t, p.r, p.c); break; }
+  }
+  if (bot.upg && bot.deploy && PLAN.every(p => G.grid[p.r][p.c])) {
+    const order = ['cam', 'xiaoai', 'plug', 'band', 'router', 'robot', 'lamp'];
+    for (const t of order) { const d = G.devs.find(z => z.t === t && z.lv < 2 && G.energy >= upCost(z) + 60); if (d) { upgradeDev(d); break; } }
+  }
+  if ((bot.next || bot.nextOnce) && (G.state === 'idle' || G.state === 'between') && G.devs.length >= 10) startWave();
+}
+$('d1').onclick = () => { G.energy += 1000; sfx('coin'); toast('⚡ 电量 +1000'); refreshUI(); };
+$('d2').onclick = () => { bot.deploy = true; bot.nextOnce = true; G.energy += 1000; toast('🤖 自动布防:每行插座+路由器+摄像头+小爱,并互联'); refreshUI(); };
+$('d3').onclick = () => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; $('d3').textContent = '⏩ 速度 ×' + G.speed; refreshUI(); };
+$('d4').onclick = () => {
+  if (G.state === 'over') newGame();
+  hideModal();
+  bot = { deploy: true, next: true, nextOnce: false, upg: true, clear: true, letter: true }; G.boost = 2.2; G.speed = 8; $('d3').textContent = '⏩ 速度 ×8(自动)';
+  G.energy += 1000; toast('🏁 自动通关:布防 + 加速 + 自动下一波'); refreshUI();
+};
+$('d5').onclick = () => {
+  bot = {}; hideModal(); G.demoSkip = true; G.state = 'over'; G.wave = 8; G.held = 8; G.trust = 5; G.cards = [0, 1, 2, 3, 4, 5, 6, 7];
+  if (G.linkCount < 12) G.linkCount = 12; if (!G.kills) G.kills = 168; G.enemies = []; G.bullets = [];
+  finishGame(true);
+};
+$('d0').onclick = () => { bot = {}; G.speed = 1; G.boost = 1; $('d3').textContent = '⏩ 速度 ×1'; toast('⏹ 已停止演示'); refreshUI(); };
+
+/* ---------- 主循环 ---------- */
+const MATE_ACT = ['守住了第 5 波', '解锁了 🤖 扫地机器人 图鉴', '触发了 🔗 米家互联 ×6', '认真回复了一封 💌 米粉来信', '被 🕳️ 会议黑洞 吞掉了一波子弹', '拿到称号「全屋守护神」', '用 📶 路由器 挡住了 🌫️ 猜疑迷雾', '把 🔊 小爱同学 升到了 Lv2'];
+setInterval(() => { $('ticker').textContent = '📣 ' + MATES[Math.floor(Math.random() * MATES.length)] + ' ' + MATE_ACT[Math.floor(Math.random() * MATE_ACT.length)]; }, 3000);
+function loop() {
+  tickN++; const dt = 1 / 30; G.anim += dt;
+  if (!M && G.state === 'play') for (let i = 0; i < G.speed && G.state === 'play'; i++) step(dt);
+  if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
+  if (G.shake > 0) G.shake -= dt;
+  G.fx.forEach(f => f.t += dt); G.fx = G.fx.filter(f => f.t < f.life);
+  botStep();
+  if (tickN % 5 === 0) refreshUI();
+  draw();
+}
+newGame();
+setInterval(loop, 33);
+</script>
+</body></html>

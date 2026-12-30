@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>小米之家经营</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+  h3{margin:4px;text-align:center}
+  .sub{font-size:12px;color:#8a6a50;text-align:center}
+  #main{width:min(560px,100%);margin:6px auto 0}
+  #hud{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:6px}
+  #hud b{color:#ff6900}
+  .tbar{height:8px;background:#f1dcc8;border-radius:4px;overflow:hidden;margin-bottom:6px}
+  .tbar i{display:block;height:100%;background:#ff6900;width:0}
+  #store{background:#ffe8cf;border-radius:14px;padding:8px;box-shadow:0 5px 0 #e0b98f}
+  #door{font-size:12px;color:#7a5a40;display:flex;justify-content:space-between;align-items:center;min-height:24px;padding:0 2px 6px}
+  #slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .slot{position:relative;background:#fff;border-radius:10px;min-height:150px;padding:4px 3px 6px;text-align:center;cursor:pointer;border:2px solid transparent;transition:opacity .2s}
+  .slot.empty{opacity:.35;cursor:default}
+  .slot.sel{border-color:#ff6900;box-shadow:0 0 0 2px #ffcf9f}
+  .slot.shake{animation:shk .35s}
+  .slot.angry{background:#ffe0dc}
+  .slot.done{background:#e3f7e0}
+  .bub{font-size:11px;line-height:1.25;background:#fff8ec;border:1px solid #f0d2ae;border-radius:8px;padding:3px 4px;min-height:58px;display:flex;align-items:center;justify-content:center}
+  .av{font-size:34px;line-height:1.1;margin-top:3px}
+  .mood{font-size:16px;height:20px}
+  .pbar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin:2px 4px}
+  .pbar i{display:block;height:100%;width:100%;background:#4caf50}
+  .got{font-size:16px;height:20px}
+  @keyframes shk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  #counter{margin:8px 0;height:16px;border-radius:6px;background:linear-gradient(#d9a066,#b97c3f);text-align:center;font-size:11px;color:#fff;line-height:16px}
+  #bar{background:#fff;border-radius:10px;padding:6px 8px;font-size:13px;margin:8px 0 6px;min-height:46px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #barTxt{flex:1;min-width:160px}
+  #shelfBox{background:#c98f55;border-radius:12px;padding:8px;box-shadow:0 4px 0 #9b6a38}
+  #quick{display:flex;gap:6px;margin-bottom:6px;align-items:center;font-size:11px;color:#fff}
+  #shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .pr{background:#fff8ec;border:2px solid #f0d2ae;border-radius:10px;padding:4px 0;font-size:11px;line-height:1.2;cursor:pointer;color:#3a2a1c}
+  .pr b{display:block;font-size:26px;font-weight:normal}
+  .pr.on{border-color:#ff6900;background:#ffe3c6}
+  button{font-size:13px;padding:6px 10px;border-radius:14px;border:1px solid #cba;background:#fff;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  button.main{background:#ff6900;color:#fff;border:0;font-size:15px;padding:8px 18px}
+  button.pulse{animation:pl 1s infinite}
+  @keyframes pl{50%{box-shadow:0 0 0 5px rgba(255,105,0,.3)}}
+  #marq{overflow:hidden;white-space:nowrap;font-size:12px;color:#8a6a50;margin-top:8px;background:#fff;border-radius:10px;padding:5px 0}
+  #marq span{display:inline-block;padding-left:100%;animation:mq 60s linear infinite}
+  @keyframes mq{to{transform:translateX(-100%)}}
+  #dev{font-size:12px;padding:6px;background:#fff;border:1px dashed #aaa;border-radius:10px;margin-top:8px}
+  #dev button{margin:2px;font-size:12px}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(20,30,50,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw;text-align:center}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(380px,92vw);line-height:1.6;animation:zoom .35s;max-height:92vh;overflow:auto;text-align:center;font-size:14px}
+  #ov button{margin:4px}
+  #ov button.main{display:block;margin:8px auto 0}
+  .big{font-size:56px;line-height:1.1}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;text-align:left;margin:6px 0}
+  .chips div{background:#fff3e6;border-radius:8px;padding:3px 6px}
+  .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.4}
+  .codex{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left;font-size:12px}
+  .codex div{background:#fff3e6;border-radius:8px;padding:6px}
+  .codex div.lock{filter:grayscale(1) opacity(.4)}
+  .shop{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;background:#fff3e6;border-radius:10px;padding:6px 8px;margin:5px 0;font-size:12px}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:22px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>🏬 小米之家经营</h3>
+<div class="sub">当一天店员:听懂顾客的场景,推荐最合适的米家产品。内容为演示虚构。</div>
+<div class="sub" id="seedTxt"></div>
+<div id="main">
+  <div id="hud"></div>
+  <div class="tbar"><i id="tb"></i></div>
+  <div id="store">
+    <div id="door"></div>
+    <div id="slots"></div>
+    <div id="counter">🧾 柜台</div>
+  </div>
+  <div id="bar"><div id="barTxt"></div><span id="barBtns"></span></div>
+  <div id="shelfBox">
+    <div id="quick"></div>
+    <div id="shelf"></div>
+  </div>
+  <div style="text-align:center;margin-top:8px"><button id="bCodex">📖 产品图鉴</button> <button id="bHelp">❓ 玩法与价值观</button></div>
+  <div id="marq"><span id="marqT"></span></div>
+  <div id="dev">🛠 演示模式
+    <div>
+      <button id="d1">🤖 自动营业</button>
+      <button id="d2">⏩ 跳过当前时段</button>
+      <button id="d3">🏁 自动通关全天</button>
+      <button id="d4">⚡ 直接看结算</button>
+      <button id="d5">⏹ 停止</button>
+    </div>
+    <div id="devSt" style="color:#8a6a50;margin-top:2px"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="ovIn"></div></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NOWD = new Date();
+const SEED = NOWD.getFullYear()*10000 + (NOWD.getMonth()+1)*100 + NOWD.getDate();
+$('seedTxt').textContent = '今日种子 ' + SEED + ':全公司同一天的顾客序列完全相同,可以比谁服务得好。';
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 2200); };
+
+/* ---------- 数据 ---------- */
+const VALUES = [
+  {n:'和用户交朋友', e:'🎧', pe:'💬', pn:'小米社区'},
+  {n:'工程师思维', e:'📊', pe:'📷', pn:'手机影像'},
+  {n:'主人翁精神', e:'🙋', pe:'🤖', pn:'扫地机器人'},
+  {n:'信任第一', e:'🤝', pe:'📶', pn:'小米路由器'},
+  {n:'共创共识', e:'💡', pe:'🏠', pn:'米家互联'},
+  {n:'结果导向', e:'🎯', pe:'⌚', pn:'小米手环'},
+  {n:'坚韧乐观', e:'💪', pe:'🚗', pn:'小米汽车'},
+  {n:'持续成长', e:'🌱', pe:'🔊', pn:'小爱同学'}
+];
+const PROD = {
+  phone:{e:'📱', n:'手机', v:'工程师思维', d:'拍夜景靠的是反复打磨影像的工程师思维,把细节做对,比堆概念更重要。'},
+  band:{e:'⌚', n:'手环', v:'结果导向', d:'每天的运动和睡眠都记录下来,目标看得见,结果才算数。'},
+  robot:{e:'🤖', n:'扫地机', v:'主人翁精神', d:'像家里人一样主动把地扫干净,遇到卡住的地方也当成自己的事。'},
+  router:{e:'📶', n:'路由器', v:'信任第一', d:'网络稳不稳,用户心里最清楚,稳定可靠就是信任。'},
+  speaker:{e:'🔊', n:'小爱音箱', v:'持续成长', d:'小爱同学越用越懂你,会的本领一直在增加。'},
+  tv:{e:'📺', n:'电视', v:'和用户交朋友', d:'一家人围着看,先弄清大家怎么用,才知道什么是好体验。'},
+  power:{e:'🔋', n:'充电宝', v:'坚韧乐观', d:'路上电量见底也不慌,有备无患,心态就稳。'},
+  pad:{e:'💻', n:'平板', v:'共创共识', d:'一块屏幕,孩子学习、大人办公,每个人的想法都能放进来。'},
+  lamp:{e:'💡', n:'智能灯', v:'共创共识', d:'单品只是起点,和别的设备联动起来才更有意思。'},
+  gate:{e:'🌐', n:'网关', v:'共创共识', d:'让不同的设备说同一种话,互联互通才有可能。'}
+};
+const PKEYS = ['phone','band','robot','router','speaker','tv','power','pad','lamp','gate'];
+const SINGLES = [
+  {t:'想给爸妈买个能看睡眠的东西', ids:['band'], ex:'phone'},
+  {t:'家里卧室信号差,视频总是卡', ids:['router']},
+  {t:'不想自己扫地了', ids:['robot']},
+  {t:'想拍好看的夜景', ids:['phone'], ex:'pad'},
+  {t:'出门总担心手机没电', ids:['power']},
+  {t:'想在客厅和家人一起看大片', ids:['tv']},
+  {t:'想边做饭边问天气、放歌', ids:['speaker'], ex:'tv'},
+  {t:'孩子上网课写作业,要大一点的屏', ids:['pad'], ex:'tv'},
+  {t:'想跑步时看心率和配速', ids:['band'], ex:'phone'},
+  {t:'家里宠物掉毛,地板天天脏', ids:['robot']},
+  {t:'打游戏老是掉线', ids:['router']},
+  {t:'出差赶路,想随身应急补电', ids:['power']},
+  {t:'想睡前躺着听故事', ids:['speaker']},
+  {t:'想随手记笔记、画画', ids:['pad'], ex:'phone'}
+];
+const COMBOS = [
+  {t:'想下班回家灯自动亮(要两件联动)', ids:['lamp','gate']},
+  {t:'想躺床上喊一声就关灯(要两件联动)', ids:['lamp','speaker']},
+  {t:'想动动嘴就控制家里的设备(要两件联动)', ids:['speaker','gate']}
+];
+const COMPLAINTS = [
+  {t:'扫地机总卡在门槛上', a:'记录问题,帮您预约上门检查,并反馈给研发', b:'这是正常现象,请您把门槛垫平',
+   better:'先道歉,记下卡住的位置和型号,预约上门,再把问题带回研发团队。', why:'先听清并承认问题,再把反馈送到能改进产品的人手里,这是和用户交朋友。'},
+  {t:'路由器晚上总断线', a:'先向您道歉,帮您查看设备状态并安排检测', b:'可能是您家墙太厚,我们也没办法',
+   better:'先道歉,问清断线的时间和现象,帮忙远程查看,必要时安排检测。', why:'把问题当成自己的事,不推责任,用户才愿意继续相信你。'},
+  {t:'手环表带戴着有点过敏', a:'马上道歉,先了解情况,协助更换并记录反馈', b:'每个人体质不同,和我们无关',
+   better:'先关心身体情况,协助更换合适的表带,并把反馈传给团队。', why:'先关心人,再处理事,朋友之间就是这样相处。'},
+  {t:'音箱总听不懂家里老人说的话', a:'记录说话的场景反馈给团队,再教老人几种更顺口的说法', b:'让老人说标准普通话就好',
+   better:'记下听不懂的句子,反馈改进,同时现场教几个好用的说法。', why:'让产品适应用户,而不是让用户去适应产品。'},
+  {t:'买的手机壳颜色和图片有差别', a:'理解您的感受,帮您换货或退货', b:'图片仅供参考,不能退',
+   better:'先认可对方的感受,马上给出换货或退货的选择。', why:'站在用户的角度想,结果自然让人安心。'},
+  {t:'充电宝用了一阵就不太耐用', a:'向您道歉,先帮您检测,有问题就更换', b:'用久了都这样',
+   better:'先道歉并检测,确认有问题就更换,同时记录下来给研发参考。', why:'认真对待每一次抱怨,是信任的开始。'}
+];
+const AVATARS = ['👨','👩','🧓','👵','🧒','👧','🧑‍💼','👨‍🦱'];
+const PERIODS = [
+  {n:'早班', hint:'🎧 和用户交朋友:先听懂场景,再推荐产品。', gap:6.5, pat:34, cx:0.10, co:0.12},
+  {n:'午班', hint:'🤝 信任第一 + 📊 工程师思维:推荐最合适的,不是最贵的;又准又快有连击。', gap:4.8, pat:28, cx:0.18, co:0.16},
+  {n:'晚班', hint:'💪 坚韧乐观 + 🙋 主人翁:顾客又多又急,别放弃,排队长了主动补位。', gap:3.6, pat:23, cx:0.22, co:0.18}
+];
+const UPG = [
+  {k:'quick', n:'⭐ 货架快捷位', d:'最近卖出的产品放到快捷位,更好找', cost:[40,70,100]},
+  {k:'skill', n:'🧤 店员熟练度', d:'拿货更快,交付等待缩短', cost:[50,80,110]},
+  {k:'lab', n:'🧪 体验试用台', d:'顾客在店里更有耐心(+4 秒)', cost:[50,80,110]}
+];
+const FEED = ['小周 刚刚拿到「金牌店员」','阿陈 今天服务了 31 位顾客','Lily 用「再争取一次」留住了生气的顾客','老王 解锁了 ⌚ 手环图鉴','小林 在晚班拿到 12 连击','Amy 把扫地机的投诉变成了回头客','大刘 升级了试用台','阿杰 刚刚完成组合推荐:灯 + 网关'];
+$('marqT').textContent = FEED.join('     ·     ') + '     ·     (同事动态为演示假数据)';
+
+/* ---------- 声音 ---------- */
+let muted = false, AC = null;
+function tone(f, d, ty, at, v) {
+  if (muted) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + (at || 0);
+    o.type = ty || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(v || 0.12, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  ding: () => { tone(880, .25); tone(660, .35, 'sine', .15); },
+  ok: () => { tone(523, .12, 'triangle'); tone(659, .12, 'triangle', .1); tone(784, .2, 'triangle', .2); },
+  bad: () => tone(180, .3, 'sawtooth', 0, .08),
+  angry: () => { tone(220, .25, 'sawtooth', 0, .08); tone(150, .35, 'sawtooth', .2, .08); },
+  up: () => { tone(440, .12); tone(554, .12, 'sine', .1); tone(659, .12, 'sine', .2); tone(880, .3, 'sine', .3); },
+  tap: () => tone(600, .05, 'square', 0, .04)
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+/* ---------- 状态 ---------- */
+const ZERO = () => ({served:0, sat:0, lost:0, fav:0, earn:0, maxCombo:0, comboRec:0, soothe:0, trust:0, listen:0, retryWin:0, grow:0});
+let D, ps, S;
+let codex = {};
+try { codex = JSON.parse(localStorage.getItem('mi_store_codex') || '{}') || {}; } catch (e) { codex = {}; }
+function freshGame() {
+  D = ZERO(); ps = ZERO();
+  S = {phase:'idle', p:0, t:0, queue:[], slots:[null,null,null,null], money:0, combo:0, held:null, sel:-1, pending:null,
+       soothCd:0, upg:{quick:0, skill:0, lab:0}, recent:['phone','band','router'], events:[], evI:0, recs:[], ai:0, cid:0};
+}
+let modalOpen = false, auto = false, autoFlow = false, speed = 1;
+freshGame();
+const inc = (k, v) => { v = v === undefined ? 1 : v; ps[k] += v; D[k] += v; };
+const setMax = (k, v) => { if (v > ps[k]) ps[k] = v; if (v > D[k]) D[k] = v; };
+
+/* ---------- 弹窗 ---------- */
+function showModal(html, binds) {
+  $('ovIn').innerHTML = html; $('ov').style.display = 'flex'; modalOpen = true;
+  if (binds) for (const k in binds) { const e = $(k); if (e) e.onclick = binds[k]; }
+}
+function hideModal() { $('ov').style.display = 'none'; modalOpen = false; }
+
+/* ---------- 生成顾客序列(按种子) ---------- */
+function genPeriod(p) {
+  const P = PERIODS[p], rng = mulberry32((SEED * 31 + (p + 1) * 7919) >>> 0), ev = [];
+  let t = 1.5;
+  while (t < 58) {
+    const r = rng(), av = AVATARS[Math.floor(rng() * AVATARS.length)];
+    let c;
+    if (r < P.cx) { const q = COMPLAINTS[Math.floor(rng() * COMPLAINTS.length)]; c = {kind:'x', q, flip: rng() < 0.5, need:{t:q.t, ids:[]}}; }
+    else if (r < P.cx + P.co) { c = {kind:'c', need:COMBOS[Math.floor(rng() * COMBOS.length)]}; }
+    else { c = {kind:'s', need:SINGLES[Math.floor(rng() * SINGLES.length)]}; }
+    c.av = av; c.at = t;
+    ev.push(c);
+    t += P.gap * (0.7 + 0.6 * rng());
+  }
+  return ev;
+}
+function maxPat(c) { return PERIODS[S.p].pat + S.upg.lab * 4 + (c.kind === 'x' ? 10 : 0); }
+function fetchTime() { return Math.max(0.12, 0.8 - 0.22 * S.upg.skill); }
+
+/* ---------- 时段流程 ---------- */
+function startPeriod(p) {
+  S.p = p; S.t = 0; S.queue = []; S.slots = [null,null,null,null]; S.held = null; S.sel = -1; S.pending = null;
+  S.events = genPeriod(p); S.evI = 0; S.soothCd = 0; S.combo = 0; S.ai = 0; ps = ZERO(); S.phase = 'play';
+}
+function showIntro(p) {
+  S.phase = 'intro'; S.p = p;
+  const P = PERIODS[p];
+  showModal('<div class="big">' + ['🌅','☀️','🌙'][p] + '</div><b>第 ' + (p + 1) + ' 时段 · ' + P.n + '</b><div style="margin:8px 0">' + P.hint + '</div>' +
+    '<div class="sub">点顾客看需求 → 点货架拿产品 → 再点顾客交付(也可先点产品再点顾客)。每时段约 60 秒。</div><button class="main" id="go">开始营业</button>',
+    {go: () => { hideModal(); startPeriod(p); sfx.ding(); toast(P.hint); }});
+  if (autoFlow) setTimeout(() => { if (S.phase === 'intro' && autoFlow) { hideModal(); startPeriod(p); } }, 500);
+}
+function endPeriod() {
+  S.phase = 'settle'; S.held = null; S.sel = -1; S.pending = null;
+  S.queue = []; S.slots = [null,null,null,null];
+  const seen = ps.sat + ps.lost;
+  S.recs.push({p:S.p, served:ps.sat, rate: seen ? Math.round(ps.sat * 100 / seen) : 100, fav:ps.fav, earn:ps.earn});
+  S.money += 0;
+}
+function rateOf(o) { const n = o.sat + o.lost; return n ? Math.round(o.sat * 100 / n) : 100; }
+function showSettle() {
+  const p = S.p, last = p >= 2;
+  const rows = '<div class="chips"><div>👥 服务人数 <b>' + ps.sat + '</b></div><div>😊 满意率 <b>' + rateOf(ps) + '%</b></div><div>❤️ 米粉好感 <b>' + ps.fav + '</b></div><div>💰 本段收入 <b>' + ps.earn + '</b></div><div>🔥 最高连击 ' + ps.maxCombo + '</div><div>👂 倾听投诉 ' + ps.listen + '</div></div>';
+  showModal('<div class="big">📋</div><b>' + PERIODS[p].n + '结算</b>' + rows + (last ? '<button class="main" id="nx">查看全天总结</button>' : '<div id="shopBox"></div><button class="main" id="nx">下一时段</button>'),
+    {nx: () => { hideModal(); if (last) showFinal(); else showIntro(p + 1); }});
+  if (!last) renderShop();
+  if (autoFlow) setTimeout(() => { if (S.phase === 'settle' && autoFlow) { autoBuy(); hideModal(); if (last) showFinal(); else showIntro(p + 1); } }, 900);
+}
+function upCost(u) { return u.cost[S.upg[u.k]]; }
+function buy(k) {
+  const u = UPG.find(x => x.k === k), lv = S.upg[k];
+  if (lv >= 3 || S.money < u.cost[lv]) return false;
+  S.money -= u.cost[lv]; S.upg[k]++; inc('grow'); sfx.up(); return true;
+}
+function renderShop() {
+  const box = $('shopBox'); if (!box) return;
+  let h = '<div style="margin-top:6px;font-size:12px">💰 现有 <b>' + S.money + '</b> · 🌱 持续成长:升级店面</div>';
+  UPG.forEach(u => {
+    const lv = S.upg[u.k], max = lv >= 3;
+    h += '<div class="shop"><div><b>' + u.n + '</b> Lv.' + lv + '<br>' + u.d + '</div><button data-u="' + u.k + '"' + ((max || S.money < u.cost[lv]) ? ' disabled' : '') + '>' + (max ? '已满级' : '💰' + u.cost[lv]) + '</button></div>';
+  });
+  box.innerHTML = h;
+  box.querySelectorAll('button[data-u]').forEach(b => b.onclick = () => { if (buy(b.dataset.u)) { toast('🌱 升级成功:持续成长'); renderShop(); } });
+}
+function autoBuy() {
+  for (let g = 0; g < 6; g++) {
+    const c = UPG.filter(u => S.upg[u.k] < 3 && S.money >= upCost(u)).sort((a, b) => S.upg[a.k] - S.upg[b.k] || upCost(a) - upCost(b))[0];
+    if (!c) break; buy(c.k);
+  }
+}
+function titleOf() {
+  const r = rateOf(D);
+  if (r >= 85 && D.sat >= 25) return ['金牌店员', '又快又准,顾客都愿意再来'];
+  if (D.fav >= 90 && D.listen >= 2) return ['米粉知心人', '先听懂,再推荐,顾客把你当朋友'];
+  if (r >= 60) return ['靠谱店员', '稳稳当当,明天继续进步'];
+  return ['实习店员', '多听多练,明天会更好'];
+}
+function showFinal() {
+  S.phase = 'final'; autoFlow = false; speed = 1; const tt = titleOf(), r = rateOf(D);
+  const stat = [D.listen, D.maxCombo, D.soothe, D.trust, D.comboRec, D.sat, D.retryWin, D.grow];
+  const lab = ['倾听投诉 ', '最高连击 ', '补位安抚 ', '不夸大推荐 ', '组合推荐 ', '交付顾客 ', '再争取成功 ', '店面升级 '];
+  let chips = '';
+  VALUES.forEach((v, i) => chips += '<div>' + v.e + v.pe + ' ' + v.n + '<br>' + lab[i] + '<b>' + stat[i] + '</b></div>');
+  showModal('<div class="big">🏆</div><b style="font-size:20px">全天总结算</b><div style="font-size:22px;color:#ff6900;margin:4px 0"><b>' + tt[0] + '</b></div><div class="sub">' + tt[1] + '</div>' +
+    '<div class="chips"><div>👥 总服务人数 <b>' + D.sat + '</b></div><div>😊 满意率 <b>' + r + '%</b></div><div>❤️ 米粉好感 <b>' + D.fav + '</b></div><div>💰 全天收入 <b>' + D.earn + '</b></div></div>' +
+    '<div style="font-size:12px;text-align:left">8 条价值观在今天的体现:</div><div class="chips">' + chips + '</div>' +
+    '<button class="main" id="ps">🖼 下载战报海报</button><button class="main" id="again" style="background:#fff;color:#ff6900;border:1px solid #ff6900">再来一天(同一批顾客)</button><div class="sub">内容为演示虚构</div>',
+    {ps: poster, again: () => { hideModal(); autoFlow = false; auto = false; speed = 1; freshGame(); showIntro(0); }});
+  devSt();
+}
+function poster() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 800; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 540, 800); g.addColorStop(0, '#ffb347'); g.addColorStop(1, '#ff6900');
+  x.fillStyle = g; x.fillRect(0, 0, 540, 800);
+  x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.roundRect(30, 120, 480, 600, 24); x.fill();
+  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.fillText('🏬 小米之家经营战报', 270, 70);
+  x.font = '16px sans-serif'; x.fillText('今日种子 ' + SEED + ' · 全公司同一批顾客', 270, 98);
+  const tt = titleOf(); x.fillStyle = '#ff6900'; x.font = 'bold 48px sans-serif'; x.fillText(tt[0], 270, 195);
+  x.fillStyle = '#7a5a40'; x.font = '16px sans-serif'; x.fillText(tt[1], 270, 225);
+  x.fillStyle = '#3a2a1c'; x.font = 'bold 22px sans-serif'; x.textAlign = 'left';
+  [['👥 总服务人数', D.sat], ['😊 满意率', rateOf(D) + '%'], ['❤️ 米粉好感', D.fav], ['🔥 最高连击', D.maxCombo]].forEach((r, i) => {
+    x.fillText(r[0], 70, 285 + i * 40); x.textAlign = 'right'; x.fillText(String(r[1]), 470, 285 + i * 40); x.textAlign = 'left';
+  });
+  x.font = '14px sans-serif'; x.fillStyle = '#7a5a40'; x.fillText('8 条价值观 × 米家产品', 70, 470);
+  const stat = [D.listen, D.maxCombo, D.soothe, D.trust, D.comboRec, D.sat, D.retryWin, D.grow];
+  x.fillStyle = '#3a2a1c'; x.font = '15px sans-serif';
+  VALUES.forEach((v, i) => x.fillText(v.e + v.pe + ' ' + v.n + '  ' + stat[i], 70 + (i % 2) * 210, 505 + Math.floor(i / 2) * 36));
+  x.textAlign = 'center'; x.fillStyle = '#a07850'; x.font = '13px sans-serif'; x.fillText('内容为演示虚构 · 小米之家经营 demo', 270, 700);
+  const a = document.createElement('a'); a.download = '小米之家经营战报.png'; a.href = c.toDataURL('image/png'); a.click(); toast('海报已下载');
+}
+
+/* ---------- 顾客逻辑 ---------- */
+function activeCusts() { return S.slots.filter(c => c); }
+function lose(c, why) {
+  if (c.state === 'done' || c.state === 'gone') return;
+  c.state = 'gone'; c.leaveT = 0.9; inc('lost'); inc('fav', -2); S.combo = 0; sfx.angry();
+  if (S.sel >= 0 && S.slots[S.sel] === c) S.sel = -1;
+}
+function unlock(k) {
+  if (codex[k]) return;
+  codex[k] = 1; try { localStorage.setItem('mi_store_codex', JSON.stringify(codex)); } catch (e) {}
+  toast('📖 图鉴解锁:' + PROD[k].e + PROD[k].n);
+}
+function successServe(c) {
+  const ratio = c.pat / c.max, isCombo = c.need.ids.length > 1;
+  const gain = 12 + Math.round(8 * ratio) + Math.min(S.combo, 5) * 2 + (isCombo ? 15 : 0);
+  let fv = 3 + (ratio > 0.5 ? 2 : 0) + (isCombo ? 6 : 0);
+  if (c.retried) { inc('retryWin'); fv += 2; }
+  S.money += gain; inc('earn', gain); inc('fav', fv); inc('sat'); S.combo++; setMax('maxCombo', S.combo);
+  if (isCombo) { inc('comboRec'); toast('🏠 米家互联:组合推荐成功!共创共识 +' + fv + ' 好感'); }
+  if (c.need.ex) { inc('trust'); }
+  if (S.combo >= 3) toast('🔥 ' + S.combo + ' 连击:工程师思维,又准又快');
+  c.state = 'done'; c.leaveT = 0.9; sfx.ok();
+}
+function deliver(c, k) {
+  if (c.state !== 'wait') return;
+  const ids = c.need.ids;
+  if (ids.indexOf(k) >= 0) {
+    unlock(k);
+    S.recent = [k].concat(S.recent.filter(x => x !== k)).slice(0, 3);
+    if (c.got.indexOf(k) < 0) c.got.push(k);
+    if (c.got.length >= ids.length) successServe(c);
+    else { toast('还差一件,这个需求需要两件产品联动'); sfx.tap(); }
+  } else {
+    c.pat -= c.max * 0.18; c.moodT = 1.4; c.shake = 0.4; S.combo = 0; sfx.bad();
+    if (c.need.ex === k) { inc('fav', -4); toast('🤝 信任第一:这件是贵了点但不合适,别为了贵而推荐'); }
+    else { inc('fav', -1); toast('顾客皱眉了:再听听他的场景,换一个产品试试'); }
+  }
+}
+function retry(c) {
+  if (c.retried) { toast('已经再争取过一次了'); return; }
+  c.retried = true;
+  if (c.kind === 'x') { c.state = 'wait'; c.pat = c.max * 0.5; if (auto) resolveComplaint(c, true, true); else showComplaint(c, true); return; }
+  c.state = 'wait'; c.pat = c.max * 0.45; toast('💪 坚韧乐观:再争取一次,顾客愿意再给一次机会'); sfx.up();
+}
+function resolveComplaint(c, good, isRetry) {
+  inc('listen');
+  if (good) {
+    const g = 18, fv = isRetry ? 6 : 10; S.money += g; inc('earn', g); inc('fav', fv); inc('sat'); S.combo++; setMax('maxCombo', S.combo);
+    if (isRetry) inc('retryWin');
+    c.state = 'done'; c.leaveT = 1; c.regular = true; sfx.ok();
+  } else {
+    inc('fav', -4); S.combo = 0; sfx.bad(); c.moodT = 1.5; c.shake = 0.4;
+    if (!c.retried) { c.state = 'angry'; c.angryT = 4; } else lose(c);
+  }
+}
+function showComplaint(c, isRetry) {
+  const q = c.q;
+  const mk = (id, lab, txt) => '<button class="opt" id="' + id + '">' + lab + '. ' + txt + '</button>';
+  const opts = c.flip ? mk('ob', 'A', q.b) + mk('oa', 'B', q.a) : mk('oa', 'A', q.a) + mk('ob', 'B', q.b);
+  showModal('<div class="big">😤</div><b>顾客的诉求</b><div style="margin:6px 0">“' + q.t + '”</div><div class="sub">你会怎么回应?(内容为演示虚构)</div>' + opts, {});
+  const ans = right => {
+    resolveComplaint(c, right, isRetry);
+    showModal('<div class="big">' + (right ? '❤️' : '😠') + '</div><b>' + (right ? '变成回头客了!米粉好感 +' + (isRetry ? 6 : 10) : '顾客更生气了') + '</b>' +
+      '<div style="text-align:left;margin:8px 0"><b>更好的回法:</b>' + q.better + '<br><b>🎧 和用户交朋友:</b>' + q.why + (right || c.retried ? '' : '<br>💪 别灰心:点他,还可以「再争取一次」。') + '</div><div class="sub">内容为演示虚构</div><button class="main" id="okc">继续营业</button>',
+      {okc: hideModal});
+  };
+  $('oa').onclick = () => ans(true); $('ob').onclick = () => ans(false);
+}
+function setPending(c, k) { S.pending = {c, k, t: fetchTime()}; }
+function tryDeliver() {
+  const c = S.slots[S.sel], k = S.held;
+  if (!c || !k || S.pending) return;
+  if (c.kind === 'x') { toast('😤 这位是来反馈问题的,先点「👂 倾听」'); S.held = null; return; }
+  setPending(c, k);
+}
+function soothe() {
+  if (S.phase !== 'play') return;
+  if (S.soothCd > 0) return toast('补位安抚冷却中');
+  if (S.queue.length < 3) return toast('队伍还不长,先专心服务');
+  S.soothCd = 10; inc('soothe'); inc('fav', 3);
+  S.queue.concat(activeCusts()).forEach(c => { c.pat = Math.min(c.max, c.pat + c.max * 0.3); });
+  toast('🙋 主人翁精神:主动补位安抚排队顾客,耐心恢复'); sfx.up();
+}
+
+/* ---------- 主循环 ---------- */
+function step(dt) {
+  if (S.phase !== 'play') return;
+  S.t += dt; if (S.soothCd > 0) S.soothCd = Math.max(0, S.soothCd - dt);
+  while (S.evI < S.events.length && S.events[S.evI].at <= S.t) {
+    const e = S.events[S.evI++], c = {id: ++S.cid, kind: e.kind, q: e.q, flip: e.flip, av: e.av,
+      need: {t: e.need.t, ids: e.need.ids, ex: e.need.ex}, got: [], state: 'wait', retried: false, moodT: 0, shake: 0};
+    c.max = maxPat(c); c.pat = c.max; S.queue.push(c); sfx.ding();
+  }
+  for (let i = 0; i < 4; i++) if (!S.slots[i] && S.queue.length) S.slots[i] = S.queue.shift();
+  for (let i = 0; i < 4; i++) {
+    const c = S.slots[i]; if (!c) continue;
+    if (c.moodT > 0) c.moodT -= dt; if (c.shake > 0) c.shake -= dt;
+    if (c.state === 'wait') { c.pat -= dt; if (c.pat <= 0) { c.pat = 0; if (!c.retried) { c.state = 'angry'; c.angryT = 3.5; sfx.angry(); } else lose(c); } }
+    else if (c.state === 'angry') { c.angryT -= dt; if (c.angryT <= 0) lose(c); }
+    else { c.leaveT -= dt; if (c.leaveT <= 0) { S.slots[i] = null; if (S.sel === i) S.sel = -1; } }
+  }
+  for (let j = S.queue.length - 1; j >= 0; j--) {
+    const c = S.queue[j]; c.pat -= dt * 0.5;
+    if (c.pat <= 0) { S.queue.splice(j, 1); inc('lost'); inc('fav', -1); }
+  }
+  if (S.pending) {
+    S.pending.t -= dt;
+    if (S.pending.t <= 0) { const pd = S.pending; S.pending = null; S.held = null; if (S.slots.indexOf(pd.c) >= 0) deliver(pd.c, pd.k); if (S.sel >= 0 && S.slots[S.sel] && S.slots[S.sel].state !== 'wait') S.sel = -1; }
+  }
+  if (auto) { S.ai -= dt; if (S.ai <= 0) { S.ai = 0.25; aiStep(); } }
+  if (S.t >= 60) { endPeriod(); if (!ffMode) showSettle(); }
+}
+function aiStep() {
+  if (S.queue.length >= 3 && S.soothCd <= 0) { soothe(); }
+  const cs = activeCusts();
+  const ang = cs.find(c => c.state === 'angry' && !c.retried);
+  if (ang) { retry(ang); return; }
+  const cx = cs.find(c => c.state === 'wait' && c.kind === 'x');
+  if (cx) { resolveComplaint(cx, true, false); return; }
+  if (S.pending) return;
+  const w = cs.filter(c => c.state === 'wait').sort((a, b) => a.pat / a.max - b.pat / b.max)[0];
+  if (!w) return;
+  const k = w.need.ids.find(x => w.got.indexOf(x) < 0);
+  if (k) setPending(w, k);
+}
+let ffMode = false;
+function fastForward() {
+  ffMode = true; const prev = auto; auto = true; let guard = 0;
+  while (S.phase === 'play' && guard++ < 4000) step(0.1);
+  auto = prev; ffMode = false;
+}
+let tickN = 0;
+setInterval(() => {
+  if (!modalOpen) for (let i = 0; i < speed; i++) step(0.05);
+  render();
+}, 50);
+
+/* ---------- 渲染 ---------- */
+function setT(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+const slotEls = [];
+(function build() {
+  const sl = $('slots');
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div'); d.className = 'slot empty';
+    d.innerHTML = '<div class="bub"></div><div class="av"></div><div class="mood"></div><div class="pbar"><i></i></div><div class="got"></div>';
+    d.onclick = () => clickSlot(i); sl.appendChild(d);
+    slotEls.push({d, bub: d.children[0], av: d.children[1], mood: d.children[2], bar: d.children[3].firstChild, got: d.children[4]});
+  }
+  const sh = $('shelf');
+  PKEYS.forEach(k => {
+    const b = document.createElement('button'); b.className = 'pr'; b.dataset.k = k;
+    b.innerHTML = '<b>' + PROD[k].e + '</b>' + PROD[k].n; b.onclick = () => clickProduct(k); sh.appendChild(b);
+  });
+})();
+function clickProduct(k) {
+  if (S.phase !== 'play' || modalOpen || S.pending) return;
+  S.held = k; sfx.tap();
+  if (S.sel >= 0 && S.slots[S.sel]) tryDeliver();
+}
+function clickSlot(i) {
+  if (S.phase !== 'play' || modalOpen) return;
+  const c = S.slots[i]; if (!c || c.state === 'done' || c.state === 'gone') return;
+  if (c.state === 'angry') { retry(c); return; }
+  S.sel = i; sfx.tap();
+  if (S.held) tryDeliver();
+}
+function listen() {
+  const c = S.slots[S.sel]; if (!c || c.kind !== 'x' || c.state !== 'wait') return;
+  showComplaint(c, false);
+}
+let barKey = '';
+function render() {
+  const P = PERIODS[Math.min(S.p, 2)];
+  const hud = '时段 <b>' + (S.phase === 'idle' ? '-' : P.n) + '</b>|💰 <b>' + S.money + '</b>|🔥 连击 <b>' + S.combo + '</b>|😊 <b>' + rateOf(D) + '%</b>|❤️ <b>' + D.fav + '</b>|👥 <b>' + D.sat + '</b>';
+  if ($('hud')._h !== hud) { $('hud')._h = hud; $('hud').innerHTML = hud.split('|').map(s => '<span>' + s + '</span>').join(''); }
+  $('tb').style.width = Math.min(100, S.t / 60 * 100) + '%';
+  const qs = S.queue.length ? '🚪 门口排队 ' + S.queue.map(c => '👤').join('') + '(' + S.queue.length + ')' : '🚪 门口暂时没人排队';
+  setT($('door'), qs);
+  for (let i = 0; i < 4; i++) {
+    const c = S.slots[i], e = slotEls[i];
+    if (!c) { e.d.className = 'slot empty'; setT(e.bub, '空位'); setT(e.av, ''); setT(e.mood, ''); setT(e.got, ''); e.bar.style.width = '0'; continue; }
+    let cls = 'slot' + (S.sel === i ? ' sel' : '') + (c.state === 'angry' ? ' angry' : '') + (c.state === 'done' ? ' done' : '') + (c.shake > 0 ? ' shake' : '');
+    e.d.className = cls;
+    let bt;
+    if (c.state === 'done') bt = c.regular ? '❤️ 成了回头客!' : '✅ 谢谢,很满意!';
+    else if (c.state === 'gone') bt = '😡 不等了…';
+    else if (c.state === 'angry') bt = '😡 要走了!点我「再争取一次」';
+    else if (c.kind === 'x') bt = '😤 想反馈问题,点我再点「倾听」';
+    else bt = '💭 ' + c.need.t;
+    setT(e.bub, bt); setT(e.av, c.av);
+    setT(e.mood, c.state === 'done' ? '😊' : c.state === 'gone' || c.state === 'angry' ? '😡' : c.moodT > 0 ? '😠' : c.pat / c.max < 0.35 ? '😟' : '🙂');
+    setT(e.got, c.got.map(k => PROD[k].e).join(''));
+    const r = c.pat / c.max; e.bar.style.width = Math.max(0, r * 100) + '%'; e.bar.style.background = r > 0.5 ? '#4caf50' : r > 0.25 ? '#ffb300' : '#e53935';
+  }
+  document.querySelectorAll('.pr').forEach(b => b.classList.toggle('on', b.dataset.k === S.held));
+  const qk = S.recent.slice(0, S.upg.quick).join(',');
+  if ($('quick')._k !== qk) {
+    $('quick')._k = qk; const q = $('quick'); q.innerHTML = '';
+    if (S.upg.quick > 0) { q.appendChild(document.createTextNode('⭐ 快捷位')); S.recent.slice(0, S.upg.quick).forEach(k => { const b = document.createElement('button'); b.className = 'pr'; b.style.width = '58px'; b.dataset.k = k; b.innerHTML = '<b>' + PROD[k].e + '</b>' + PROD[k].n; b.onclick = () => clickProduct(k); q.appendChild(b); }); }
+  }
+  document.querySelectorAll('#quick .pr').forEach(b => b.classList.toggle('on', b.dataset.k === S.held));
+  const c = S.slots[S.sel];
+  let txt;
+  if (S.phase !== 'play') txt = S.phase === 'idle' ? '点「开始营业」上班吧。' : '本时段休息中。';
+  else if (S.pending) txt = '🏃 正在拿货…';
+  else if (c) txt = '已选顾客:' + (c.kind === 'x' ? '😤 来反馈问题的,先倾听' : '「' + c.need.t + '」') + (S.held ? ' · 手上:' + PROD[S.held].e : ' · 点货架拿产品');
+  else txt = S.held ? '手上拿着 ' + PROD[S.held].e + PROD[S.held].n + ',点一位顾客交付' : '点顾客看需求,点货架拿产品。';
+  const lis = c && c.kind === 'x' && c.state === 'wait' && S.phase === 'play';
+  const sk = (S.queue.length >= 3 && S.soothCd <= 0) ? 'p' : S.soothCd > 0 ? 'c' : 'n';
+  const key = txt + '|' + lis + '|' + sk + '|' + Math.ceil(S.soothCd);
+  if (key !== barKey) {
+    barKey = key; setT($('barTxt'), txt); const bb = $('barBtns'); bb.innerHTML = '';
+    if (lis) { const b = document.createElement('button'); b.textContent = '👂 倾听'; b.className = 'main pulse'; b.onclick = listen; bb.appendChild(b); }
+    const s = document.createElement('button'); s.textContent = '🙋 补位安抚' + (S.soothCd > 0 ? '(' + Math.ceil(S.soothCd) + ')' : ''); s.disabled = S.phase !== 'play'; if (sk === 'p') s.className = 'pulse'; s.onclick = soothe; bb.appendChild(s);
+    if (S.held) { const r = document.createElement('button'); r.textContent = '放回'; r.onclick = () => { S.held = null; }; bb.appendChild(r); }
+  }
+}
+
+/* ---------- 图鉴 / 帮助 ---------- */
+$('bCodex').onclick = () => {
+  if (modalOpen) return;
+  let h = '', n = 0;
+  PKEYS.forEach(k => { const p = PROD[k], on = codex[k]; if (on) n++; h += '<div class="' + (on ? '' : 'lock') + '"><span style="font-size:26px">' + p.e + '</span> <b>' + (on ? p.n : '???') + '</b><br>' + (on ? '<span style="color:#ff6900">' + p.v + '</span><br>' + p.d : '第一次成功卖出后解锁') + '</div>'; });
+  showModal('<b>📖 产品图鉴 ' + n + '/' + PKEYS.length + '</b><div class="codex" style="margin-top:8px">' + h + '</div><button class="main" id="cx">关闭</button>', {cx: hideModal});
+};
+$('bHelp').onclick = () => {
+  if (modalOpen) return;
+  let h = ''; VALUES.forEach(v => h += '<div>' + v.e + ' ' + v.n + '<br>' + v.pe + ' ' + v.pn + '</div>');
+  showModal('<b>怎么玩</b><div style="text-align:left;font-size:13px;margin:6px 0">· 顾客头上是生活场景,选出最合适的产品交给他。<br>· 选错会扣耐心;给贵但不合适的会扣好感。<br>· 😤 顾客先「倾听」,再选 A/B 回应。<br>· 排队 3 人以上点「补位安抚」。<br>· 需求要两件联动时,依次交付两件。<br>· 顾客生气要走时,点他「再争取一次」。<br>· 一天 3 个时段,时段间用赚的钱升级店面。</div><div class="chips">' + h + '</div><button class="main" id="hx">明白了</button>', {hx: hideModal});
+};
+
+/* ---------- 演示模式 ---------- */
+function devSt() { $('devSt').textContent = '状态:' + (autoFlow ? '自动通关中(' + speed + '× 速)' : auto ? '自动营业中' : '手动') + ' · 阶段 ' + S.phase; }
+setInterval(devSt, 500);
+function ensureStarted() { if (S.phase === 'idle') { hideModal(); showIntro(0); } }
+$('d1').onclick = () => { auto = true; ensureStarted(); if (S.phase === 'intro') { hideModal(); startPeriod(S.p); } toast('🤖 自动营业已开启'); };
+$('d2').onclick = () => {
+  if (S.phase === 'intro' || S.phase === 'idle') { hideModal(); startPeriod(S.p); }
+  if (S.phase !== 'play') return toast('当前不在营业中');
+  hideModal(); fastForward(); showSettle();
+};
+$('d3').onclick = () => {
+  autoFlow = true; auto = true; speed = 5; hideModal();
+  if (S.phase === 'final') { freshGame(); }
+  if (S.phase === 'idle') showIntro(0);
+  else if (S.phase === 'intro') { hideModal(); startPeriod(S.p); }
+  else if (S.phase === 'settle') { hideModal(); autoBuy(); if (S.p >= 2) showFinal(); else showIntro(S.p + 1); }
+  toast('🏁 自动通关全天:加速运行中');
+};
+$('d4').onclick = () => {
+  autoFlow = false; auto = false; speed = 1; hideModal();
+  if (S.phase === 'final') return showFinal();
+  if (S.phase === 'idle') S.p = 0;
+  else if (S.phase === 'settle' || S.phase === 'intro') { if (S.phase === 'settle') { autoBuy(); S.p++; } }
+  else if (S.phase === 'play') { fastForward(); autoBuy(); S.p++; }
+  while (S.p < 3) { startPeriod(S.p); fastForward(); if (S.p < 2) autoBuy(); S.p++; }
+  S.p = 2; showFinal();
+};
+$('d5').onclick = () => { auto = false; autoFlow = false; speed = 1; toast('⏹ 已停止演示,回到手动'); devSt(); };
+
+showModal('<div class="big">🏬</div><b style="font-size:18px">欢迎来到小米之家</b><div style="margin:8px 0;font-size:13px">你是今天的店员。听懂顾客的场景,把最合适的产品交给他。一天分早、午、晚三个时段。</div><div class="chips">' + VALUES.map(v => '<div>' + v.e + ' ' + v.n + '<br>' + v.pe + ' ' + v.pn + '</div>').join('') + '</div><button class="main" id="st">开始营业</button><div class="sub">内容为演示虚构</div>', {st: () => { hideModal(); showIntro(0); }});
+</script>
+</body></html>

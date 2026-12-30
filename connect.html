@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>米家连线</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;padding:8px;background:#fff3e6;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1a}
+  h3{margin:4px;text-align:center}
+  #seed{font-size:12px;color:#876;text-align:center}
+  #wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;margin-top:6px}
+  .col{width:min(440px,96vw)}
+  .side{width:min(380px,96vw)}
+  canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:14px;touch-action:none;cursor:crosshair;box-shadow:0 6px 0 #c9a77f;background:#1b2a3a}
+  .card{background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+  .card h4{margin:0 0 6px;font-size:14px}
+  .row{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap;justify-content:center}
+  button{font-size:13px;padding:6px 10px;border-radius:14px;border:1px solid #c9a;background:#fff;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  button.main{background:#ff6900;color:#fff;border:0;font-size:15px;padding:8px 18px}
+  #lvt{text-align:center;font-weight:bold;font-size:16px;margin:4px 0 2px}
+  #lvh{text-align:center;font-size:12px;color:#765;min-height:32px;margin-bottom:4px}
+  #stats{display:flex;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:8px}
+  #gal{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .fc{border-radius:8px;background:#f1ebe4;padding:4px 2px;font-size:11px;text-align:center;line-height:1.2;cursor:pointer}
+  .fc b{display:block;font-size:22px;filter:grayscale(1) opacity(.3)}
+  .fc.on b{filter:none}
+  .fc.on{background:#fff6e0;box-shadow:0 0 0 2px #ffb300}
+  .bar{height:8px;background:#eed;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#ff6900}
+  #dev{font-size:12px;padding:6px;background:#fff;border:1px dashed #aaa;border-radius:10px}
+  #dev button{margin:2px;font-size:12px}
+  #ticker{font-size:12px;color:#876;height:18px;text-align:center;margin-top:4px;overflow:hidden;white-space:nowrap}
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(50,30,10,.92);color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none;font-size:14px;z-index:70;max-width:92vw;text-align:center}
+  #ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:80}
+  #ov>div{background:#fff;border-radius:16px;padding:16px 20px;width:min(360px,92vw);line-height:1.65;animation:zoom .35s;max-height:92vh;overflow:auto;text-align:center}
+  #ov button{margin:4px}
+  #ov button.main{display:block;margin:8px auto 0}
+  #ov button.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border-radius:10px;line-height:1.4}
+  .big{font-size:56px;line-height:1.1}
+  .house{font-size:28px;margin:6px 0;letter-spacing:2px}
+  .house i{font-style:normal;display:inline-block;filter:grayscale(1) opacity(.25);animation:lit .3s forwards}
+  .pc{background:#fff6e0;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:13px;text-align:left}
+  .tag{font-size:11px;color:#a87}
+  .good{background:#e8f8e8;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:13px;text-align:left}
+  @keyframes zoom{from{transform:scale(.4);opacity:0}70%{transform:scale(1.04)}}
+  @keyframes lit{to{filter:none;transform:scale(1.25)}}
+  #mute{position:fixed;right:10px;top:8px;font-size:20px;cursor:pointer;z-index:90}
+</style></head><body>
+<div id="mute">🔊</div>
+<h3>📶 米家连线</h3><div style="text-align:center;font-size:12px;color:#876">把信号源和米家设备连起来,所有格子填满才算完美;8 关 = 8 条价值观</div>
+<div id="seed"></div>
+<div id="wrap">
+ <div class="col">
+  <div id="lvt"></div><div id="lvh"></div>
+  <canvas id="c"></canvas>
+  <div class="row">
+   <button id="bHint">💡 提示</button><button id="bUndo">↩ 撤销</button><button id="bReset">🔄 重来本关</button>
+  </div>
+  <div style="font-size:12px;color:#876;text-align:center">从端点拖出线连到同色端点;经过别的线会把它切断。</div>
+ </div>
+ <div class="side">
+  <div id="stats"></div>
+  <div class="card"><h4>📦 米家产品图鉴 <span id="prodN"></span></h4><div class="bar"><i id="prodB" style="width:0"></i></div><div id="gal" style="margin-top:6px"></div>
+   <div style="font-size:11px;color:#987;margin-top:4px">每通一关解锁一张卡片,点击查看。</div></div>
+  <div class="card"><h4>💌 米粉好感:<span id="fav">0</span></h4><div style="font-size:12px;color:#876">通关后有机会收到米粉来信(演示虚构),选好回复可加好感。</div></div>
+  <div id="dev">🛠 演示模式:
+   <button id="d1">🤖 自动解本关</button>
+   <button id="d2">⏭ 跳到下一关</button>
+   <button id="d3">🏁 自动通关全部</button>
+   <button id="d4">⚡ 直接看结算</button>
+   <button id="d0">⏹ 停止</button>
+   <div id="dstat" style="color:#987"></div></div>
+  <div id="ticker"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div id="obox"></div></div>
+<script>
+const LEVELS = /*LV*/[{"n":5,"obs":[[4,4]],"paths":[[[1,1],[0,1],[0,0],[1,0],[2,0]],[[2,1],[2,2],[1,2],[0,2]],[[0,3],[0,4],[1,4],[1,3],[2,3],[2,4]],[[3,4],[3,3],[4,3],[4,2],[3,2],[3,1],[3,0],[4,0],[4,1]]]},{"n":5,"obs":[[4,0],[2,2]],"paths":[[[4,3],[4,4],[3,4],[2,4]],[[2,3],[3,3],[3,2],[4,2],[4,1],[3,1]],[[3,0],[2,0],[2,1],[1,1],[1,2],[1,3],[1,4]],[[0,4],[0,3],[0,2],[0,1],[0,0],[1,0]]]},{"n":6,"obs":[[1,2],[4,0]],"paths":[[[2,2],[3,2],[3,3],[4,3],[4,2],[5,2],[5,3],[5,4]],[[5,5],[4,5],[4,4],[3,4],[3,5]],[[2,5],[2,4],[2,3],[1,3],[1,4],[1,5]],[[0,5],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[1,1],[2,1]],[[2,0],[3,0],[3,1],[4,1],[5,1],[5,0]]]},{"n":6,"obs":[[1,5],[1,3],[3,4]],"paths":[[[0,5],[0,4],[0,3],[0,2],[0,1]],[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]],[[5,1],[4,1],[3,1],[2,1],[1,1],[1,2],[2,2],[2,3],[3,3]],[[3,2],[4,2],[5,2],[5,3],[4,3],[4,4],[5,4]],[[5,5],[4,5],[3,5],[2,5],[2,4],[1,4]]]},{"n":7,"obs":[[5,4],[1,1],[2,2]],"paths":[[[6,4],[6,3],[5,3],[4,3],[4,4],[3,4],[3,3],[3,2]],[[4,2],[5,2],[6,2],[6,1],[6,0],[5,0],[5,1]],[[4,1],[4,0],[3,0],[3,1],[2,1],[2,0],[1,0]],[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6]],[[1,6],[2,6],[3,6],[4,6],[5,6],[6,6],[6,5],[5,5],[4,5],[3,5],[2,5],[1,5]],[[1,4],[2,4],[2,3],[1,3],[1,2]]]},{"n":7,"obs":[[3,0],[1,3],[4,6],[3,6]],"paths":[[[0,2],[0,3],[0,4],[0,5],[0,6],[1,6],[2,6],[2,5]],[[1,5],[1,4],[2,4],[2,3],[3,3],[3,4],[3,5]],[[4,5],[4,4],[4,3],[5,3],[5,4],[5,5],[5,6],[6,6]],[[6,5],[6,4],[6,3],[6,2],[5,2],[4,2]],[[3,2],[2,2],[1,2],[1,1],[0,1],[0,0]],[[1,0],[2,0],[2,1],[3,1],[4,1],[4,0],[5,0],[5,1],[6,1],[6,0]]]},{"n":8,"obs":[[7,0],[3,6],[4,2],[6,6]],"paths":[[[4,4],[4,3],[3,3],[3,4],[3,5],[4,5],[4,6],[4,7]],[[3,7],[2,7],[1,7],[0,7],[0,6],[1,6],[2,6],[2,5],[2,4]],[[2,3],[1,3],[1,4],[1,5],[0,5],[0,4],[0,3],[0,2],[1,2]],[[2,2],[3,2],[3,1],[4,1],[5,1],[5,2],[5,3]],[[5,4],[5,5],[5,6],[5,7],[6,7],[7,7],[7,6],[7,5],[6,5]],[[6,4],[7,4],[7,3],[6,3],[6,2],[7,2],[7,1],[6,1],[6,0]],[[5,0],[4,0],[3,0],[2,0],[2,1],[1,1],[1,0],[0,0],[0,1]]]},{"n":8,"obs":[[7,2],[2,7],[7,5],[7,1]],"paths":[[[0,6],[0,7],[1,7],[1,6],[2,6],[3,6],[3,7]],[[4,7],[4,6],[4,5],[3,5],[2,5],[1,5],[0,5]],[[0,4],[1,4],[2,4],[3,4],[3,3],[2,3]],[[1,3],[0,3],[0,2],[1,2],[2,2],[3,2],[4,2],[4,3],[4,4],[5,4]],[[5,5],[5,6],[5,7],[6,7],[7,7],[7,6],[6,6]],[[6,5],[6,4],[7,4],[7,3],[6,3],[5,3],[5,2],[6,2]],[[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[0,1]],[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0]]]}]/*END*/;
+const $ = id => document.getElementById(id);
+const S = 480, dpr = window.devicePixelRatio || 1;
+const cv = $('c'), ctx = cv.getContext('2d');
+cv.width = S * dpr; cv.height = S * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+const VALS = [
+ {v:'和用户交朋友', ve:'🎧', pe:'💬', pn:'小米社区', me:'🚪', mn:'闭门造车怪', tip:'先听用户在哪、需要什么,再把线连过去,别当闭门造车怪。', card:'用户的吐槽和点子在这里被看见,产品因此越做越贴近人。'},
+ {v:'工程师思维', ve:'📊', pe:'📷', pn:'手机影像', me:'🤯', mn:'拍脑袋精', tip:'别拍脑袋:先看全局,再一条条验证走法。', card:'把画质当作工程问题,一次次拆解、验证、调校,而不是凭感觉。'},
+ {v:'主人翁精神', ve:'🙋', pe:'🤖', pn:'扫地机器人', me:'🙈', mn:'这事不归我', tip:'每条线都是你的事,别说“这事不归我”。', card:'家里的角落都当成自己的事,不推给别人,自己跑一遍。'},
+ {v:'信任第一', ve:'🤝', pe:'📶', pn:'小米路由器', me:'🌫️', mn:'猜疑迷雾', tip:'线不乱穿,连接才稳;绕开猜疑迷雾。', card:'稳定可靠的连接,是所有智能设备被信任的底座。'},
+ {v:'共创共识', ve:'💡', pe:'🏠', pn:'米家互联', me:'🕳️', mn:'会议黑洞', tip:'线路互相让一让,才能一起铺满;别掉进会议黑洞。', card:'不同设备、不同团队一起协作,才连成一个家。'},
+ {v:'结果导向', ve:'🎯', pe:'⌚', pn:'小米手环', me:'👻', mn:'过程幻影', tip:'盯住终点,别被过程幻影绕晕。', card:'把每天的目标变成看得见的数字,一步步落到结果。'},
+ {v:'坚韧乐观', ve:'💪', pe:'🚗', pn:'小米汽车', me:'☁️', mn:'丧气云', tip:'卡住了别泄气,撤销再来一次,丧气云会散的。', card:'路上遇到难题不放弃,保持乐观继续往前开。'},
+ {v:'持续成长', ve:'🌱', pe:'🔊', pn:'小爱同学', me:'🐌', mn:'舒适区史莱姆', tip:'全屋智能大关:越过舒适区史莱姆,8 件设备全部连上。', card:'每天听得更懂一点,持续学习,变得更好用。'}
+];
+const DEV = [{e:'💡',n:'灯'},{e:'❄️',n:'空调'},{e:'🔒',n:'门锁'},{e:'📷',n:'摄像头'},{e:'🔊',n:'小爱音箱'},{e:'🤖',n:'扫地机'},{e:'📺',n:'电视'},{e:'⌚',n:'手环'}];
+const PAL = ['#ff5a5f','#2ec4b6','#ffd23f','#4c8dff','#b06bff','#52d452','#ff8fc7','#ff9a1f'];
+const LETTERS = [
+ {who:'米粉 阿杰', txt:'我家客厅的灯总是掉线,每次都要重新配网,真的烦。',
+  good:'先抱歉让您烦心了!能说说是哪个房间、从什么时候开始掉线吗?我们一起查。', bad:'建议您重启路由器并重新配网。',
+  why:'先共情、再问清场景,把用户当朋友而不是工单。'},
+ {who:'米粉 小林', txt:'下班前想让空调提前开,但小爱同学老是连不上。',
+  good:'这个场景很实用,我先记下来。眼下可以在米家里设一个定时场景,我也把问题带给同事,有进展告诉您。', bad:'说明书里写了,请您自己查一下。',
+  why:'给出现在就能用的办法,并承诺跟进,用户会觉得被认真对待。'},
+ {who:'米粉 Lily', txt:'新买的摄像头总断线,晚上老人一个人在家,我有点担心。',
+  good:'理解您的担心。我先帮您看一下信号强弱,必要时建议加一个中继,有结果第一时间回您。', bad:'摄像头离路由器远就会断,您自己挪一下位置吧。',
+  why:'听懂担心背后的真实需求(家人安全),再给具体可做的下一步。'},
+ {who:'米粉 老周', txt:'智能门锁偶尔反应慢,我怕哪天进不了家门。',
+  good:'谢谢您说出来!我先提醒您备用开锁方式,同时把您的情况带给产品同事,有改进会告诉您。', bad:'门锁有多种开锁方式,不会进不去的。',
+  why:'不辩解、不否定感受,先让用户安心,再把反馈真正带回产品。'},
+ {who:'米粉 小夏', txt:'扫地机总在同一个角落卡住,能不能让我标记禁区?',
+  good:'这个想法很实用!您可以先在地图里试试设置禁区,我也把您的建议带给同事。', bad:'目前功能就是这样,等更新吧。',
+  why:'把用户的点子当成共创的起点,而不是打发掉。'},
+ {who:'米粉 大壮', txt:'设备越买越多,自动化场景老出错,我有点想放弃智能家居了。',
+  good:'先别放弃!我们把场景拆成一小步一小步检查,先从您最常用的一个开始,好吗?', bad:'那您把场景都删了重新设置吧。',
+  why:'陪用户一起把大问题拆小,朋友式的陪伴比一句指令更有用。'}
+];
+const MATES = ['小王','阿杰','Lily','老张','小美','Tom','阿华','Jack','小李','Amy','大刘','Kate'];
+const NEWS = n => [
+ n+' 刚刚通关了「米家连线」第 '+(1+Math.floor(Math.random()*8))+' 关',
+ n+' 3 星完美填满了一关 ⭐⭐⭐',
+ n+' 解锁了「'+VALS[Math.floor(Math.random()*8)].pn+'」图鉴卡片',
+ n+' 把全屋的灯都点亮了 💡',
+ n+' 回复了一封米粉来信,好感 +2 💌'
+];
+
+let todayD = new Date();
+let dateNum = todayD.getFullYear() * 10000 + (todayD.getMonth() + 1) * 100 + todayD.getDate();
+let palShift = dateNum % 8;
+$('seed').textContent = '今日关卡 #' + dateNum + ',全公司同一组关卡(配色按日期轮换)';
+function pcol(p) { return PAL[(p + palShift) % 8]; }
+
+// ---- 状态 ----
+let li = 0, L = null, N = 5, CS = 0, paths = [], sols = [], ends = [], epAt = [], obsAt = [], done = [], lit = [];
+let undoStack = [], moves = 0, hints = 0, drag = null, won = false, busy = false;
+let cleared = [], stars = [], cards = [], favor = 0, usedLetters = [];
+let autoTok = 0, autoOn = false, levelTok = 0, muted = false, freeCnt = 0, tipCell = null;
+let sparks = [], lastTick = 0;
+
+// ---- 工具 ----
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 1700); }
+function showModal(html) { $('obox').innerHTML = html; $('ov').style.display = 'flex'; }
+function hideModal() { $('ov').style.display = 'none'; }
+function later(fn, ms) { const t = autoTok; setTimeout(() => { if (t === autoTok) fn(); }, ms); }
+function lateLevel(fn, ms) { const t = levelTok; setTimeout(() => { if (t === levelTok) fn(); }, ms); }
+function starStr(n) { return '⭐'.repeat(n) + '☆'.repeat(3 - n); }
+function totalStars() { return stars.reduce((a, b) => a + (b || 0), 0); }
+
+// ---- 音效 ----
+let AC = null;
+function tone(f, d, type, vol, delay) {
+  if (muted) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + (delay || 0);
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + d + 0.05);
+  } catch (err) {}
+}
+function sMove() { tone(520 + Math.random() * 120, 0.06, 'triangle', 0.05); }
+function sConn() { tone(660, 0.12, 'sine', 0.15); tone(880, 0.18, 'sine', 0.15, 0.1); }
+function sAll() { [523, 659, 784, 1047, 1319].forEach((f, k) => tone(f, 0.3, 'triangle', 0.14, k * 0.12)); }
+function sMail() { tone(988, 0.15, 'sine', 0.14); tone(1319, 0.3, 'sine', 0.14, 0.15); }
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; };
+
+// ---- 关卡 ----
+function loadLevel(i) {
+  levelTok++;
+  li = i; L = LEVELS[i]; N = L.n; CS = S / N;
+  sols = L.paths.map(p => p.map(c => c.slice()));
+  ends = sols.map(p => ({ s: p[0], d: p[p.length - 1] }));
+  epAt = new Array(N * N).fill(null); obsAt = new Array(N * N).fill(false);
+  ends.forEach((e, p) => { epAt[e.s[0] * N + e.s[1]] = { i: p, src: true }; epAt[e.d[0] * N + e.d[1]] = { i: p, src: false }; });
+  L.obs.forEach(c => { obsAt[c[0] * N + c[1]] = true; });
+  freeCnt = N * N - L.obs.length;
+  paths = sols.map(() => []); done = sols.map(() => false); lit = sols.map(() => false);
+  undoStack = []; moves = 0; hints = 0; drag = null; won = false; busy = false; sparks = [];
+  const V = VALS[i];
+  $('lvt').textContent = '第 ' + (i + 1) + ' 关 · ' + V.v + ' ' + V.ve + (i === 7 ? '(全屋智能大关)' : '');
+  $('lvh').innerHTML = V.tip + '<br>障碍格:' + V.me + ' ' + V.mn + '(不可走)';
+  hideModal(); updateStats(); renderGallery();
+  toast('第 ' + (i + 1) + ' 关 · ' + V.v);
+}
+function devOf(p) { return DEV[(p + li) % 8]; }
+function updateStats() {
+  const nd = done.filter(Boolean).length;
+  $('stats').innerHTML = '<span>步数 ' + moves + '</span><span>提示 ' + hints + '</span><span>连通 ' + nd + '/' + sols.length + '</span><span>⭐ ' + totalStars() + '/24</span>';
+  $('fav').textContent = favor;
+  ['bHint', 'bUndo', 'bReset'].forEach(id => { $(id).disabled = won || busy; });
+}
+function renderGallery() {
+  let h = '', n = 0;
+  VALS.forEach((v, k) => { const on = !!cards[k]; if (on) n++; h += '<div class="fc' + (on ? ' on' : '') + '" onclick="showCard(' + k + ')"><b>' + v.pe + '</b>' + (on ? v.pn : '第' + (k + 1) + '关') + '</div>'; });
+  $('gal').innerHTML = h; $('prodN').textContent = n + '/8'; $('prodB').style.width = (n / 8 * 100) + '%';
+}
+function showCard(k) {
+  if (!cards[k]) { toast('通关第 ' + (k + 1) + ' 关解锁'); return; }
+  const v = VALS[k];
+  showModal('<div class="big">' + v.pe + '</div><h3>' + v.pn + '</h3><div class="pc">' + v.ve + ' <b>' + v.v + '</b><br>' + v.card + '</div><button class="main" onclick="hideModal()">好的</button>');
+}
+
+// ---- 路径逻辑 ----
+function ownerMap() {
+  const m = new Array(N * N).fill(-1);
+  paths.forEach((p, i) => p.forEach(c => { m[c[0] * N + c[1]] = i; }));
+  return m;
+}
+function isEnd(c, i) { return (c[0] === ends[i].s[0] && c[1] === ends[i].s[1]) || (c[0] === ends[i].d[0] && c[1] === ends[i].d[1]); }
+function isComplete(i) {
+  const p = paths[i];
+  if (p.length < 2) return false;
+  const a = p[0], b = p[p.length - 1];
+  return isEnd(a, i) && isEnd(b, i) && (a[0] !== b[0] || a[1] !== b[1]);
+}
+function covered() { let n = 0; paths.forEach(p => { n += p.length; }); return n; }
+function indexIn(p, r, c) { for (let k = 0; k < p.length; k++) if (p[k][0] === r && p[k][1] === c) return k; return -1; }
+function snapStr() { return JSON.stringify(paths); }
+function cellAt(e) {
+  const r = cv.getBoundingClientRect();
+  const c = Math.floor((e.clientX - r.left) / r.width * N), rr = Math.floor((e.clientY - r.top) / r.height * N);
+  if (c < 0 || rr < 0 || c >= N || rr >= N) return null;
+  return [rr, c];
+}
+function pDown(e) {
+  if (won || busy || autoOn) return;
+  const cell = cellAt(e); if (!cell) return;
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const idx = cell[0] * N + cell[1], ep = epAt[idx], om = ownerMap();
+  const before = snapStr();
+  if (ep) { paths[ep.i] = [cell]; drag = { i: ep.i, before: before }; }
+  else if (om[idx] >= 0) { const i = om[idx]; const k = indexIn(paths[i], cell[0], cell[1]); paths[i] = paths[i].slice(0, k + 1); drag = { i: i, before: before }; }
+  else return;
+  sMove(); afterChange();
+}
+function pMove(e) {
+  if (!drag || drag.fin) return;
+  const cell = cellAt(e); if (!cell) return;
+  e.preventDefault();
+  let guard = 0;
+  while (drag && !drag.fin && guard++ < 20) {
+    const p = paths[drag.i], tip = p[p.length - 1];
+    const dr = cell[0] - tip[0], dc = cell[1] - tip[1];
+    if (dr === 0 && dc === 0) break;
+    let nr = tip[0], nc = tip[1];
+    if (Math.abs(dr) >= Math.abs(dc)) nr += dr > 0 ? 1 : -1; else nc += dc > 0 ? 1 : -1;
+    if (!stepTo([nr, nc])) break;
+  }
+  afterChange();
+}
+function pUp() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (snapStr() !== d.before) { undoStack.push(d.before); moves++; }
+  updateStats();
+}
+function stepTo(cell) {
+  const i = drag.i, p = paths[i], idx = cell[0] * N + cell[1];
+  if (obsAt[idx]) return false;
+  if (p.length >= 2 && p[p.length - 2][0] === cell[0] && p[p.length - 2][1] === cell[1]) { p.pop(); return true; }
+  const own = indexIn(p, cell[0], cell[1]);
+  if (own >= 0) { paths[i] = p.slice(0, own + 1); return true; }
+  const ep = epAt[idx];
+  if (ep && ep.i !== i) return false;
+  const om = ownerMap();
+  if (om[idx] >= 0 && om[idx] !== i) { const j = om[idx]; paths[j] = paths[j].slice(0, indexIn(paths[j], cell[0], cell[1])); }
+  p.push(cell);
+  if (ep && ep.i === i) { drag.fin = true; sConn(); }
+  else { const t = Date.now(); if (t - lastTick > 60) { sMove(); lastTick = t; } }
+  return true;
+}
+function afterChange() {
+  const fresh = [];
+  for (let i = 0; i < paths.length; i++) {
+    const c = isComplete(i);
+    if (c && !done[i]) fresh.push(i);
+    if (!c && done[i]) lit[i] = false;
+    done[i] = c;
+  }
+  fresh.forEach(onConnect);
+  if (!won && done.every(Boolean)) {
+    if (covered() === freeCnt) winLevel();
+    else if (fresh.length) toast('线都连上了,还有格子没填满哦');
+  }
+  updateStats();
+}
+function onConnect(i) {
+  lit[i] = true;
+  const d = devOf(i);
+  toast('连上了 ' + d.e + d.n);
+  sConn();
+  const c = ends[i].d;
+  for (let k = 0; k < 10; k++) sparks.push({ x: (c[1] + .5) * CS, y: (c[0] + .5) * CS, vx: (Math.random() - .5) * 3, vy: (Math.random() - .5) * 3, life: 1, col: pcol(i) });
+}
+function calcStars() {
+  const P = sols.length;
+  if (hints === 0 && moves <= P * 2 + 3) return 3;
+  if (hints <= 1 && moves <= P * 4 + 4) return 2;
+  return 1;
+}
+
+// ---- 道具 ----
+function useHint() {
+  if (won || busy || autoOn) return;
+  let t = -1;
+  for (let i = 0; i < sols.length; i++) { if (!matchSol(i)) { t = i; break; } }
+  if (t < 0) return;
+  undoStack.push(snapStr());
+  const sol = sols[t].map(c => c.slice());
+  for (let j = 0; j < paths.length; j++) {
+    if (j === t) continue;
+    for (let k = 0; k < paths[j].length; k++) {
+      if (indexIn(sol, paths[j][k][0], paths[j][k][1]) >= 0) { paths[j] = paths[j].slice(0, k); break; }
+    }
+  }
+  paths[t] = sol; hints++;
+  toast('💡 提示:画出了一条正确路径');
+  afterChange();
+}
+function matchSol(i) {
+  const p = paths[i], s = sols[i];
+  if (p.length !== s.length) return false;
+  let f = true, r = true;
+  for (let k = 0; k < s.length; k++) {
+    if (p[k][0] !== s[k][0] || p[k][1] !== s[k][1]) f = false;
+    const q = s[s.length - 1 - k]; if (p[k][0] !== q[0] || p[k][1] !== q[1]) r = false;
+  }
+  return f || r;
+}
+function useUndo() {
+  if (won || busy || autoOn) return;
+  if (!undoStack.length) { toast('没有可撤销的步骤'); return; }
+  paths = JSON.parse(undoStack.pop()); drag = null;
+  afterChange();
+}
+function useReset() {
+  if (won || busy || autoOn) return;
+  paths = sols.map(() => []); undoStack = []; moves = 0; drag = null; lit = sols.map(() => false); done = sols.map(() => false);
+  toast('已重来本关'); updateStats();
+}
+cv.addEventListener('pointerdown', pDown);
+cv.addEventListener('pointermove', pMove);
+cv.addEventListener('pointerup', pUp);
+cv.addEventListener('pointercancel', pUp);
+$('bHint').onclick = useHint; $('bUndo').onclick = useUndo; $('bReset').onclick = useReset;
+
+// ---- 通关流程 ----
+function winLevel() {
+  won = true;
+  lateLevel(() => {
+    const s = calcStars();
+    stars[li] = Math.max(stars[li] || 0, s); cleared[li] = true; cards[li] = true;
+    showClear(s);
+  }, 700);
+}
+function showClear(s) {
+  const V = VALS[li], k = sols.length;
+  let bulbs = '';
+  for (let j = 0; j < k; j++) bulbs += '<i style="animation-delay:' + (0.15 + j * 0.12).toFixed(2) + 's">' + devOf(j).e + '</i>';
+  sAll();
+  showModal('<div class="big">🏠</div><h3>全屋智能!第 ' + (li + 1) + ' 关通关</h3><div class="house">' + bulbs + '</div>' +
+    '<div style="font-size:13px">' + V.ve + ' ' + V.v + '</div><div style="font-size:24px">' + starStr(s) + '</div>' +
+    '<div style="font-size:12px;color:#876">步数 ' + moves + ' · 提示 ' + hints + (autoOn ? ' · 演示模式自动完成' : '') + '</div>' +
+    '<div class="pc">📦 解锁图鉴:' + V.pe + ' <b>' + V.pn + '</b><br>' + V.card + '</div>' +
+    '<button class="main" onclick="afterClear()">继续</button>');
+  renderGallery(); updateStats();
+  if (autoOn) later(afterClear, 1500);
+}
+function afterClear() {
+  hideModal();
+  if (Math.random() < 0.65) showLetter(); else goNext();
+}
+function goNext() {
+  if (li < LEVELS.length - 1) { loadLevel(li + 1); if (autoOn) later(() => autoSolve(null), 700); }
+  else { showFinal(); }
+}
+function showLetter() {
+  let pool = [];
+  LETTERS.forEach((l, k) => { if (usedLetters.indexOf(k) < 0) pool.push(k); });
+  if (!pool.length) { usedLetters = []; pool = LETTERS.map((l, k) => k); }
+  const k = pool[Math.floor(Math.random() * pool.length)]; usedLetters.push(k);
+  const l = LETTERS[k], goodFirst = Math.random() < 0.5;
+  const oa = goodFirst ? { t: l.good, g: true } : { t: l.bad, g: false };
+  const ob = goodFirst ? { t: l.bad, g: false } : { t: l.good, g: true };
+  sMail();
+  window.__letter = { l: l, opts: [oa, ob] };
+  showModal('<div class="big">💌</div><h3>米粉来信</h3><div class="tag">来信为演示虚构</div>' +
+    '<div class="pc"><b>' + l.who + '</b>:' + l.txt + '</div><div style="font-size:12px;color:#876">选一种回复:</div>' +
+    '<button class="opt" id="oA" onclick="pickReply(0)">A. ' + oa.t + '</button><button class="opt" id="oB" onclick="pickReply(1)">B. ' + ob.t + '</button>');
+  if (autoOn) later(() => pickReply(window.__letter.opts[0].g ? 0 : 1), 1000);
+}
+function pickReply(x) {
+  const w = window.__letter; if (!w || w.picked) return; w.picked = true;
+  const o = w.opts[x], l = w.l;
+  favor += o.g ? 2 : 1; updateStats();
+  showModal('<div class="big">' + (o.g ? '😊' : '🙂') + '</div><h3>米粉好感 +' + (o.g ? 2 : 1) + '</h3>' +
+    '<div class="pc">你的回复:' + o.t + '</div>' +
+    '<div class="good">' + (o.g ? '✅ 这就是更好的回法!' : '更好的回法:') + '<br>' + l.good + '</div>' +
+    '<div class="pc">🎧 <b>和用户交朋友</b>:' + l.why + '</div><div class="tag">来信为演示虚构</div>' +
+    '<button class="main" onclick="afterLetter()">继续</button>');
+  if (autoOn) later(afterLetter, 1000);
+}
+function afterLetter() { hideModal(); goNext(); }
+
+// ---- 总结算 ----
+function rankTitle(t) { return t >= 22 ? '全屋连接大师' : t >= 16 ? '智能家居达人' : t >= 9 ? '连线新手' : '米粉学徒'; }
+function showFinal() {
+  autoOn = false; won = true; busy = false;
+  const t = totalStars(), title = rankTitle(t);
+  sAll();
+  let g = '';
+  VALS.forEach((v, k) => { g += '<div class="fc' + (cards[k] ? ' on' : '') + '"><b>' + v.pe + '</b>' + v.pn + '</div>'; });
+  let img = '';
+  try { img = '<img style="width:70%;border-radius:10px;margin:6px 0" src="' + makePoster().toDataURL('image/png') + '">'; } catch (err) {}
+  showModal('<div class="big">🏆</div><h3>总结算</h3><div style="font-size:22px">' + starStr(Math.round(t / 8)) + '</div>' +
+    '<div>总星数 <b>' + t + '/24</b> · 米粉好感 <b>' + favor + '</b></div>' +
+    '<div style="font-size:20px;color:#ff6900;font-weight:bold;margin:4px 0">称号:' + title + '</div>' +
+    '<div style="font-size:12px;color:#876">今日关卡 #' + dateNum + '</div>' +
+    '<div id="gal2" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0">' + g + '</div>' + img +
+    '<button class="main" onclick="downloadPoster()">⬇ 下载战报海报 PNG</button><button class="main" style="background:#999" onclick="playAgain()">再玩一次</button>');
+  updateStats(); $('dstat').textContent = '已出总结算:' + title;
+}
+function playAgain() { resetAll(); loadLevel(0); }
+function resetAll() { autoTok++; autoOn = false; cleared = []; stars = []; cards = []; favor = 0; usedLetters = []; $('dstat').textContent = ''; }
+function makePoster() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 800;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 540, 800); g.addColorStop(0, '#ffb04a'); g.addColorStop(0.5, '#ff6900'); g.addColorStop(1, '#e04800');
+  x.fillStyle = g; x.fillRect(0, 0, 540, 800);
+  x.fillStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(470, 90, 150, 0, 7); x.fill(); x.beginPath(); x.arc(60, 740, 120, 0, 7); x.fill();
+  x.textAlign = 'center'; x.fillStyle = '#fff';
+  x.font = 'bold 40px sans-serif'; x.fillText('米家连线 · 战报', 270, 80);
+  x.font = '18px sans-serif'; x.fillText('今日关卡 #' + dateNum + ' · 全公司同一组关卡', 270, 114);
+  x.font = '60px sans-serif'; x.fillText('🏠', 270, 200);
+  const t = totalStars();
+  x.font = 'bold 64px sans-serif'; x.fillText(t + ' / 24 ⭐', 270, 290);
+  x.font = 'bold 38px sans-serif'; x.fillStyle = '#fff3c8'; x.fillText('称号:' + rankTitle(t), 270, 350);
+  x.fillStyle = '#fff'; x.font = '20px sans-serif'; x.fillText('米粉好感 ' + favor + ' · 通关 ' + cleared.filter(Boolean).length + '/8 关', 270, 394);
+  for (let k = 0; k < 8; k++) {
+    const cx = 45 + (k % 4) * 118, cy = 430 + Math.floor(k / 4) * 150;
+    x.fillStyle = cards[k] ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.25)';
+    x.beginPath(); x.roundRect ? x.roundRect(cx, cy, 108, 136, 14) : x.rect(cx, cy, 108, 136); x.fill();
+    x.globalAlpha = cards[k] ? 1 : 0.35;
+    x.font = '44px sans-serif'; x.fillText(VALS[k].pe, cx + 54, cy + 56);
+    x.fillStyle = '#c4440a'; x.font = 'bold 15px sans-serif'; x.fillText(VALS[k].pn, cx + 54, cy + 86);
+    x.fillStyle = '#876'; x.font = '13px sans-serif'; x.fillText(VALS[k].v, cx + 54, cy + 110);
+    x.globalAlpha = 1;
+  }
+  x.fillStyle = '#fff'; x.font = '15px sans-serif'; x.fillText('用连接理解价值观 · 来信为演示虚构', 270, 770);
+  return c;
+}
+function downloadPoster() {
+  try {
+    makePoster().toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '米家连线战报.png'; document.body.appendChild(a); a.click(); a.remove(); toast('海报已生成'); }, 'image/png');
+  } catch (err) { toast('海报生成失败'); }
+}
+
+// ---- 演示模式 ----
+function stopAuto(quiet) {
+  autoTok++; autoOn = false; busy = false;
+  updateStats(); if (!quiet) $('dstat').textContent = '已停止';
+}
+function autoSolve(cb) {
+  if (won) return;
+  const t = ++autoTok; autoOn = true; busy = true;
+  paths = sols.map(() => []); done = sols.map(() => false); lit = sols.map(() => false); undoStack = []; drag = null;
+  moves = sols.length; hints = 0; updateStats();
+  const ops = [];
+  sols.forEach((p, i) => { for (let k = 1; k <= p.length; k++) ops.push([i, k]); });
+  let n = 0;
+  (function tick() {
+    if (t !== autoTok) return;
+    if (n >= ops.length) { busy = false; return; }
+    const o = ops[n++], i = o[0], k = o[1];
+    for (let j = 0; j < paths.length; j++) { if (j !== i && paths[j].length && indexIn(paths[j], sols[i][k - 1][0], sols[i][k - 1][1]) >= 0) paths[j] = []; }
+    paths[i] = sols[i].slice(0, k).map(c => c.slice());
+    const last = k === sols[i].length;
+    if (last) { afterChange(); }
+    setTimeout(tick, last ? 160 : 24);
+  })();
+  $('dstat').textContent = '自动解题中…';
+}
+$('d1').onclick = () => { if (won || busy) return; hideModal(); const was = autoOn; autoSolve(null); autoOn = false; $('dstat').textContent = '自动解本关'; };
+$('d2').onclick = () => { stopAuto(true); hideModal(); if (li < LEVELS.length - 1) loadLevel(li + 1); else showFinal(); $('dstat').textContent = '已跳关'; };
+$('d3').onclick = () => { resetAll(); loadLevel(0); autoOn = true; $('dstat').textContent = '自动通关中…'; later(() => autoSolve(null), 600); };
+$('d4').onclick = () => {
+  stopAuto(true); hideModal();
+  for (let k = 0; k < 8; k++) { cleared[k] = true; stars[k] = 3; cards[k] = true; }
+  if (favor < 8) favor = 8;
+  renderGallery(); showFinal();
+};
+$('d0').onclick = () => { stopAuto(); };
+
+// ---- 绘制 ----
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function emo(t, x, y, sz) { ctx.font = sz + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
+function draw(ts) {
+  requestAnimationFrame(draw);
+  if (!L) return;
+  ctx.clearRect(0, 0, S, S);
+  ctx.fillStyle = '#1b2a3a'; ctx.fillRect(0, 0, S, S);
+  const om = ownerMap();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = c * CS, y = r * CS, idx = r * N + c;
+    ctx.fillStyle = obsAt[idx] ? '#3a2330' : '#26394d';
+    rr(x + 2, y + 2, CS - 4, CS - 4, 6); ctx.fill();
+    if (om[idx] >= 0) { ctx.fillStyle = pcol(om[idx]) + '33'; rr(x + 2, y + 2, CS - 4, CS - 4, 6); ctx.fill(); }
+    if (obsAt[idx]) emo(VALS[li].me, x + CS / 2, y + CS / 2, CS * 0.55);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = CS * 0.3;
+  paths.forEach((p, i) => {
+    if (p.length < 2) return;
+    ctx.strokeStyle = pcol(i); ctx.beginPath();
+    p.forEach((c, k) => { const x = (c[1] + .5) * CS, y = (c[0] + .5) * CS; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  });
+  ends.forEach((e, i) => {
+    [[e.s, true], [e.d, false]].forEach(q => {
+      const cx = (q[0][1] + .5) * CS, cy = (q[0][0] + .5) * CS, col = pcol(i);
+      const on = lit[i], pulse = 0.5 + 0.5 * Math.sin(ts / 220 + i);
+      if (on) {
+        const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, CS * 0.75);
+        gr.addColorStop(0, col + 'cc'); gr.addColorStop(1, col + '00');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, CS * (0.6 + 0.15 * pulse), 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.37, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.28, 0, 7); ctx.fill();
+      ctx.fillStyle = '#000';
+      if (q[1]) emo('📶', cx, cy + 1, CS * 0.36);
+      else {
+        const d = devOf(i);
+        emo(d.e, cx, cy + 1, CS * 0.36);
+        if (on) devFx(d.e, cx, cy, ts, col);
+      }
+    });
+  });
+  if (drag && paths[drag.i].length) {
+    const p = paths[drag.i], c = p[p.length - 1];
+    ctx.fillStyle = pcol(drag.i) + '66'; ctx.beginPath(); ctx.arc((c[1] + .5) * CS, (c[0] + .5) * CS, CS * 0.45, 0, 7); ctx.fill();
+  }
+  sparks = sparks.filter(s => s.life > 0);
+  sparks.forEach(s => { s.x += s.vx; s.y += s.vy; s.life -= 0.03; ctx.globalAlpha = Math.max(0, s.life); ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, 7); ctx.fill(); ctx.globalAlpha = 1; });
+}
+function devFx(e, cx, cy, ts, col) {
+  ctx.save();
+  if (e === '❄️') { for (let k = 0; k < 3; k++) { const f = ((ts / 900) + k / 3) % 1; ctx.fillStyle = 'rgba(200,240,255,' + (1 - f) + ')'; ctx.beginPath(); ctx.arc(cx - CS * 0.2 + k * CS * 0.2, cy + CS * 0.3 + f * CS * 0.3, 2.5, 0, 7); ctx.fill(); } }
+  else if (e === '🔊') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; for (let k = 0; k < 2; k++) { const f = ((ts / 700) + k / 2) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(cx, cy, CS * (0.4 + f * 0.3), -0.7, 0.7); ctx.stroke(); } }
+  else if (e === '📷') { if (Math.floor(ts / 400) % 2) { ctx.fillStyle = '#f33'; ctx.beginPath(); ctx.arc(cx + CS * 0.3, cy - CS * 0.3, 4, 0, 7); ctx.fill(); } }
+  else if (e === '🔒') { emo('✅', cx + CS * 0.3, cy - CS * 0.3, CS * 0.25); }
+  else if (e === '💡') { ctx.fillStyle = 'rgba(255,230,120,.35)'; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.5, 0, 7); ctx.fill(); }
+  else if (e === '📺') { ctx.fillStyle = 'rgba(120,180,255,' + (0.2 + 0.15 * Math.sin(ts / 120)) + ')'; ctx.beginPath(); ctx.arc(cx, cy, CS * 0.45, 0, 7); ctx.fill(); }
+  else { ctx.strokeStyle = col; ctx.lineWidth = 2; const f = (ts / 800) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.arc(cx, cy, CS * (0.4 + f * 0.25), 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ---- 动态 ----
+let tkI = 0;
+function tick() {
+  const n = MATES[Math.floor(Math.random() * MATES.length)], a = NEWS(n);
+  $('ticker').textContent = '📢 ' + a[tkI++ % a.length];
+}
+setInterval(tick, 3500); tick();
+
+resetAll(); loadLevel(0);
+requestAnimationFrame(draw);
+</script></body></html>
