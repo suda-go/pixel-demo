@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>米粉园区跑酷</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{margin:0;min-height:100vh;background:#141414;color:#fff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100vh;padding:20px 16px;display:flex;flex-direction:column}
+.screen{display:none;flex-direction:column;gap:16px;flex:1}
+.screen.on{display:flex}
+.logo{width:44px;height:44px;background:#ff6900;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+h1{margin:0;font-size:32px;line-height:1.25}
+.o{color:#ff6900}
+p{margin:0;color:#aaa;line-height:1.8;font-size:15px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.it{background:#1c1c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
+.it small{display:block;color:#999;font-weight:400;margin-top:2px}
+.btn{background:#ff6900;color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:800;width:100%}
+.btn.ghost{background:#262626;font-weight:600}
+.btn:active{transform:scale(.97)}
+.hud{display:flex;justify-content:space-between;align-items:center}
+.hud .n{font-size:30px;font-weight:900;line-height:1}
+.hud .l{font-size:20px;letter-spacing:4px;color:#ff6900}
+.tbar{height:6px;background:#262626;border-radius:3px;overflow:hidden;position:relative}
+.tbar i{display:block;height:100%;background:#ff6900;width:0}
+canvas{width:100%;border-radius:18px;display:block;touch-action:none}
+.strip{display:flex;flex-direction:column;align-items:center;gap:8px}
+.dots{display:flex;gap:8px}
+.dots i{width:22px;height:6px;border-radius:3px;background:#2a2a2a;transition:.3s}
+.dots i.on{background:#ff6900}
+.say{font-size:15px;color:#ffb066;font-weight:700;height:20px;white-space:nowrap}
+.hint{text-align:center;color:#666;font-size:13px}
+.big{font-size:72px;font-weight:900;color:#ff6900;text-align:center;line-height:1}
+.tt{text-align:center;font-size:20px;font-weight:700}
+.sub{text-align:center;color:#999;font-size:14px}
+.vals{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v{padding:10px 12px;border-radius:12px;background:#1c1c1c;color:#555;font-size:14px;font-weight:700}
+.v.on{background:#ff6900;color:#fff}
+.v small{display:block;font-weight:400;font-size:12px;margin-top:2px;opacity:.9}
+.toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#000d;padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="screen on" id="s-start">
+  <div class="logo">mi</div>
+  <h1>米粉<span class="o">园区跑酷</span></h1>
+  <p>从园区门口跑到发布会现场，一局 45 秒。<br>点屏幕跳跃，空中再点一次二段跳。<br>撞到障碍扣一颗心，3 颗心用完就结束。<br>沿途经过 8 块价值观路牌，跑过就点亮。</p>
+  <div class="items">
+    <div class="it">小米手机<small>+5 分</small></div>
+    <div class="it">小米手环<small>护盾，挡一次碰撞</small></div>
+    <div class="it">小爱音箱<small>吸住附近的米粒</small></div>
+    <div class="it">小米 SU7<small>冲刺 3 秒，无敌</small></div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="btn" id="btn-start">开跑</button>
+</div>
+
+<div class="screen" id="s-game">
+  <div class="hud"><span class="n" id="score">0</span><span class="l" id="lives">♥♥♥</span><span class="n" id="time">45</span></div>
+  <div class="tbar"><i id="tbar"></i></div>
+  <canvas id="cv"></canvas>
+  <div class="strip"><div class="say" id="say"></div><div class="dots" id="dots"></div></div>
+  <div class="hint">点屏幕跳跃 · 空中再点二段跳 · 电脑可按空格</div>
+</div>
+
+<div class="screen" id="s-end">
+  <div class="tt" id="e-title"></div>
+  <div class="big" id="e-score"></div>
+  <div class="sub" id="e-sub"></div>
+  <div class="vals" id="vals"></div>
+  <div style="flex:1"></div>
+  <button class="btn" id="btn-again">再跑一次</button>
+  <button class="btn ghost" id="btn-copy">复制战绩</button>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ========== 配置 ========== */
+const ROUND=45;                 // 一局秒数（跑到发布会）
+const VALUES=[
+ ['真诚热爱','不欺人也不自欺，全心投入并享受其中'],
+ ['和用户交朋友','真诚对待用户，才能赢得信任'],
+ ['工程师思维','敢想敢干，持续做酷的产品'],
+ ['主人翁精神','不让事情掉在地上'],
+ ['信任第一','坦诚沟通，事情都能摆在桌面上说'],
+ ['共创共识','决策之后，坚定执行'],
+ ['结果导向','凭数据发言，拿结果说话'],
+ ['坚韧乐观','永远相信美好的事情即将发生']];
+const PRODUCTS={
+ phone:{name:'小米手机',tip:'+5 分'},
+ band:{name:'小米手环',tip:'护盾'},
+ speaker:{name:'小爱音箱',tip:'吸米粒'},
+ car:{name:'小米 SU7',tip:'冲刺无敌'}};
+
+/* ========== 基础 ========== */
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a);
+function show(id){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));$(id).classList.add('on')}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1200)}
+let AC;
+function beep(f,d,v){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=v||.07;
+ g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function getBest(){try{return+localStorage.getItem('mi-run-best')||0}catch(e){return 0}}
+function setBest(v){try{localStorage.setItem('mi-run-best',v)}catch(e){}}
+
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W,H,GY;
+function resize(){
+  const w=cv.clientWidth||360,h=Math.round(Math.min(w*.72,window.innerHeight*.5));
+  const dpr=window.devicePixelRatio||1;
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+  W=w;H=h;GY=Math.round(H*.84);
+}
+window.addEventListener('resize',()=>{if(G&&!G.over)resize()});
+
+/* ========== 背景（园区） ========== */
+function makeBg(){
+  const far=[],near=[],trees=[];
+  let x=0;while(x<W*3){const w=rand(60,110);far.push({x,w,h:rand(60,130)});x+=w+rand(6,20)}
+  x=0;let n=0;while(x<W*3){const w=rand(90,150);near.push({x,w,h:rand(70,120),sign:n++%3===0});x+=w+rand(40,90)}
+  x=0;while(x<W*3){trees.push({x,r:rand(12,18)});x+=rand(50,110)}
+  return{far,near,trees,len:W*3};
+}
+function drawBg(){
+  const sky=ctx.createLinearGradient(0,0,0,GY);
+  sky.addColorStop(0,'#2b1d14');sky.addColorStop(1,'#5a3418');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,GY);
+  const B=G.bg;
+  // 远处楼
+  ctx.fillStyle='#3b2618';
+  B.far.forEach(b=>{const x=((b.x-G.dist*.15)%B.len+B.len)%B.len-60;if(x<W)ctx.fillRect(x,GY-b.h-30,b.w,b.h+30)});
+  // 园区主楼
+  B.near.forEach(b=>{
+    const x=((b.x-G.dist*.4)%B.len+B.len)%B.len-150;if(x>W)return;
+    ctx.fillStyle='#24180f';ctx.fillRect(x,GY-b.h,b.w,b.h);
+    ctx.fillStyle='#ffb36633';
+    for(let r=GY-b.h+12;r<GY-16;r+=16)for(let c=x+10;c<x+b.w-14;c+=18)ctx.fillRect(c,r,9,7);
+    if(b.sign){ctx.fillStyle='#ff6900';rr(x+b.w/2-15,GY-b.h-12,30,24,6);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font='800 13px sans-serif';ctx.textAlign='center';ctx.fillText('mi',x+b.w/2,GY-b.h+5)}
+  });
+  // 树
+  B.trees.forEach(t=>{const x=((t.x-G.dist*.7)%B.len+B.len)%B.len-30;if(x>W)return;
+    ctx.fillStyle='#3a2a1a';ctx.fillRect(x-2,GY-18,4,18);
+    ctx.fillStyle='#2f4a2a';ctx.beginPath();ctx.arc(x,GY-22-t.r/2,t.r,0,7);ctx.fill()});
+  // 地面
+  ctx.fillStyle='#1d1d1d';ctx.fillRect(0,GY,W,H-GY);
+  ctx.fillStyle='#ff6900';ctx.fillRect(0,GY,W,3);
+  ctx.fillStyle='#333';
+  for(let i=-1;i<W/40+1;i++){const x=i*40-(G.dist%40);ctx.fillRect(x,GY+18,20,3)}
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+
+/* ========== 物体绘制 ========== */
+function drawPlayer(p){
+  if(p.inv>0&&!p.dash&&Math.floor(p.inv/90)%2)return;
+  const x=p.x,y=p.y,t=G.time;
+  if(p.dash){ctx.fillStyle='#ff690055';ctx.fillRect(x-40,y+10,36,4);ctx.fillRect(x-30,y+24,26,4)}
+  if(p.shield){ctx.strokeStyle='#7fd3ff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+p.w/2,y+p.h/2,30,0,7);ctx.stroke()}
+  // 腿
+  ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.lineCap='round';
+  const s=p.onGround?Math.sin(t*18)*8:4;
+  ctx.beginPath();ctx.moveTo(x+12,y+p.h-10);ctx.lineTo(x+12+s,y+p.h);ctx.moveTo(x+p.w-12,y+p.h-10);ctx.lineTo(x+p.w-12-s,y+p.h);ctx.stroke();
+  // 身体
+  ctx.fillStyle='#ff6900';rr(x,y,p.w,p.h-8,10);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='800 14px sans-serif';ctx.textAlign='center';ctx.fillText('mi',x+p.w/2,y+p.h/2+1);
+  ctx.fillStyle='#141414';ctx.beginPath();ctx.arc(x+p.w-9,y+9,2.5,0,7);ctx.fill();
+}
+function drawObs(o){
+  if(o.kind==='box'){ctx.fillStyle='#a8743f';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#8a5d30';ctx.fillRect(o.x,o.y+o.h/2-2,o.w,4);ctx.fillRect(o.x+o.w/2-2,o.y,4,o.h)}
+  else if(o.kind==='cone'){ctx.fillStyle='#e53935';ctx.beginPath();ctx.moveTo(o.x+o.w/2,o.y);ctx.lineTo(o.x+o.w,o.y+o.h);ctx.lineTo(o.x,o.y+o.h);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillRect(o.x+o.w*.28,o.y+o.h*.5,o.w*.44,5)}
+  else{ctx.fillStyle='#555';ctx.fillRect(o.x,o.y,6,o.h);ctx.fillRect(o.x+o.w-6,o.y,6,o.h);
+    ctx.fillStyle='#e53935';ctx.fillRect(o.x,o.y+4,o.w,8);ctx.fillStyle='#fff';
+    for(let i=0;i<o.w;i+=16)ctx.fillRect(o.x+i,o.y+4,8,8)}
+}
+function drawItem(it){
+  const x=it.x,y=it.y+Math.sin(G.time*5+it.x*.05)*3;
+  if(it.kind==='coin'){ctx.fillStyle='#ff6900';ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='800 8px sans-serif';ctx.textAlign='center';ctx.fillText('mi',x,y+3);return}
+  ctx.fillStyle='#ffffff22';ctx.beginPath();ctx.arc(x,y,20,0,7);ctx.fill();
+  if(it.kind==='phone'){ctx.fillStyle='#111';rr(x-8,y-14,16,28,4);ctx.fill();ctx.fillStyle='#ff6900';rr(x-6,y-11,12,22,2);ctx.fill()}
+  else if(it.kind==='band'){ctx.strokeStyle='#222';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(x,y,9,14,0,0,7);ctx.stroke();
+    ctx.fillStyle='#111';rr(x-5,y-8,10,16,4);ctx.fill();ctx.fillStyle='#7fd3ff';rr(x-3,y-6,6,12,2);ctx.fill()}
+  else if(it.kind==='speaker'){ctx.fillStyle='#eee';rr(x-9,y-13,18,26,8);ctx.fill();ctx.fillStyle='#ff6900';ctx.beginPath();ctx.arc(x,y-8,2.5,0,7);ctx.fill();
+    ctx.fillStyle='#bbb';for(let i=-4;i<=8;i+=4)ctx.fillRect(x-6,y+i,12,1.5)}
+  else if(it.kind==='car'){ctx.fillStyle='#5aa0d8';ctx.beginPath();ctx.moveTo(x-17,y+5);ctx.quadraticCurveTo(x-10,y-8,x+2,y-8);ctx.quadraticCurveTo(x+12,y-6,x+17,y+2);ctx.lineTo(x+17,y+6);ctx.lineTo(x-17,y+6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#1a2a3a';ctx.fillRect(x-6,y-6,10,4);ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x-10,y+7,3.5,0,7);ctx.arc(x+10,y+7,3.5,0,7);ctx.fill()}
+}
+function drawSign(s){
+  const x=s.x;
+  ctx.fillStyle='#555';ctx.fillRect(x-2,GY-70,4,70);
+  ctx.fillStyle=s.passed?'#ff6900':'#fff';rr(x-46,GY-100,92,32,8);ctx.fill();
+  ctx.fillStyle=s.passed?'#fff':'#ff6900';ctx.font='800 13px sans-serif';ctx.textAlign='center';ctx.fillText(VALUES[s.i][0],x,GY-79);
+}
+function drawFinish(x){
+  ctx.fillStyle='#ff6900';ctx.fillRect(x,GY-120,8,120);ctx.fillRect(x+150,GY-120,8,120);
+  ctx.fillRect(x,GY-130,158,30);ctx.fillStyle='#fff';ctx.font='800 15px sans-serif';ctx.textAlign='center';ctx.fillText('发布会现场',x+79,GY-110);
+}
+
+/* ========== 游戏逻辑 ========== */
+let G;
+function init(){
+  show('s-game');resize();
+  G={time:0,dist:0,speed:250,score:0,lives:3,over:false,last:performance.now(),
+     obs:[],items:[],signs:[],nextObs:W*.9,nextCoin:W*.5,nextProd:W*1.6,nextSign:0,signIdx:0,
+     lit:0,magnet:0,finishX:null,products:{phone:0,band:0,speaker:0,car:0},
+     p:{x:W*.18,y:GY-44,w:34,h:44,vy:0,onGround:true,jumps:0,inv:0,shield:false,dash:0},
+     bg:makeBg(),fx:[]};
+  $('dots').innerHTML=VALUES.map(()=>'<i></i>').join('');$('say').textContent='';
+  hud();G.raf=requestAnimationFrame(loop);
+}
+function hud(){
+  $('score').textContent=G.score;$('time').textContent=Math.max(0,Math.ceil(ROUND-G.time));
+  $('tbar').style.width=Math.min(100,G.time/ROUND*100)+'%';
+  $('lives').textContent='♥'.repeat(G.lives)+'♡'.repeat(3-G.lives);
+}
+function jump(){
+  if(!G||G.over)return;const p=G.p;
+  if(p.onGround){p.vy=-760;p.onGround=false;p.jumps=1;beep(520,.08)}
+  else if(p.jumps<2){p.vy=-680;p.jumps=2;beep(700,.08)}
+}
+function spawnObs(){
+  const r=Math.random(),k=r<.4?'box':r<.75?'cone':'rail';
+  const sz={box:[34,34],cone:[28,40],rail:[64,30]}[k];
+  G.obs.push({kind:k,x:W+20,y:GY-sz[1],w:sz[0],h:sz[1]});
+}
+function spawnCoins(){
+  const n=5,arc=Math.random()<.5,base=GY-(arc?60:40);
+  for(let i=0;i<n;i++)G.items.push({kind:'coin',x:W+20+i*26,y:base-(arc?Math.sin(i/(n-1)*Math.PI)*50:0),r:10});
+}
+function spawnProd(){
+  const pool=['phone','phone','band','speaker','car'];
+  const k=pool[Math.random()*pool.length|0];
+  G.items.push({kind:k,x:W+20,y:GY-rand(90,140),r:20});
+}
+function fx(x,y,text,color){G.fx.push({x,y,text,color,t:0})}
+function hit(){
+  const p=G.p;if(p.inv>0||p.dash)return;
+  if(p.shield){p.shield=false;p.inv=900;fx(p.x,p.y-10,'手环护盾抵挡','#7fd3ff');beep(400,.15);return}
+  G.lives--;p.inv=1200;beep(140,.2,.09);
+  cv.style.transform='translateX(-5px)';setTimeout(()=>cv.style.transform='',80);
+  if(G.lives<=0)end(false);
+}
+function collect(it){
+  const p=G.p;
+  if(it.kind==='coin'){G.score+=1;beep(880,.05,.05);return}
+  const P=PRODUCTS[it.kind];G.products[it.kind]++;beep(990,.1);setTimeout(()=>beep(1320,.12),80);
+  if(it.kind==='phone')G.score+=5;
+  if(it.kind==='band')p.shield=true;
+  if(it.kind==='speaker')G.magnet=5000;
+  if(it.kind==='car'){p.dash=3000;p.inv=0}
+  fx(it.x,it.y-24,P.name+' '+P.tip,'#ffd24d');
+}
+function lightSign(s){
+  s.passed=true;G.lit++;
+  $('dots').children[s.i].classList.add('on');
+  const e=$('say');e.textContent=VALUES[s.i][0]+'：'+VALUES[s.i][1];clearTimeout(e.t);e.t=setTimeout(()=>e.textContent='',2200);
+  G.score+=3;fx(s.x,GY-110,'+3','#ff6900');beep(660,.12);setTimeout(()=>beep(990,.15),100);
+}
+function overlap(a,b,pad){return a.x+pad<b.x+b.w&&a.x+a.w-pad>b.x&&a.y+pad<b.y+b.h&&a.y+a.h-pad>b.y}
+function loop(now){
+  if(G.over)return;
+  const dt=Math.min((now-G.last)/1000,.05);G.last=now;
+  G.time+=dt;
+  const p=G.p,prog=Math.min(1,G.time/ROUND);
+  G.speed=250+prog*170;
+  const sp=G.speed*(p.dash>0?1.6:1),dx=sp*dt;
+  G.dist+=dx;
+  // 玩家
+  p.vy+=2200*dt;p.y+=p.vy*dt;
+  if(p.y>=GY-p.h){p.y=GY-p.h;p.vy=0;p.onGround=true;p.jumps=0}
+  if(p.inv>0)p.inv-=dt*1000;
+  if(p.dash>0)p.dash=Math.max(0,p.dash-dt*1000);
+  if(G.magnet>0)G.magnet-=dt*1000;
+  const finishing=G.time>=ROUND-1.5;
+  // 生成
+  if(!finishing){
+    G.nextObs-=dx;G.nextCoin-=dx;G.nextProd-=dx;
+    if(G.nextObs<=0){spawnObs();G.nextObs=rand(240,420)*(sp/250)}
+    if(G.nextCoin<=0){spawnCoins();G.nextCoin=rand(300,520)}
+    if(G.nextProd<=0){spawnProd();G.nextProd=rand(700,1100)}
+  }
+  const signEvery=(ROUND-4)/VALUES.length;
+  if(G.signIdx<VALUES.length&&G.time>=1.5+G.signIdx*signEvery){G.signs.push({x:W+60,i:G.signIdx,passed:false});G.signIdx++}
+  if(G.finishX===null&&G.time>=ROUND-1.5)G.finishX=W+20;
+  // 移动与碰撞
+  const pb={x:p.x,y:p.y,w:p.w,h:p.h};
+  G.obs.forEach(o=>{o.x-=dx;
+    if(!o.hit&&overlap(pb,o,6)){if(p.dash>0){o.hit=true;o.fly=1;G.score+=1;fx(o.x,o.y-10,'冲过去 +1','#ffd24d')}else{o.hit=true;hit()}}
+    if(o.fly){o.y-=400*dt;o.x+=200*dt}});
+  G.obs=G.obs.filter(o=>o.x>-80&&o.y>-80);
+  G.items.forEach(it=>{
+    it.x-=dx;
+    if(it.kind==='coin'&&G.magnet>0){const cx=p.x+p.w/2,cy=p.y+p.h/2,d=Math.hypot(cx-it.x,cy-it.y);if(d<180){it.x+=(cx-it.x)*dt*8;it.y+=(cy-it.y)*dt*8}}
+    if(!it.got&&Math.hypot(p.x+p.w/2-it.x,p.y+p.h/2-it.y)<it.r+20){it.got=true;collect(it)}
+  });
+  G.items=G.items.filter(it=>!it.got&&it.x>-40);
+  G.signs.forEach(s=>{s.x-=dx;if(!s.passed&&s.x<p.x)lightSign(s)});
+  G.signs=G.signs.filter(s=>s.x>-60);
+  if(G.finishX!==null){G.finishX-=dx;if(G.finishX+75<p.x){end(true);return}}
+  G.fx.forEach(f=>f.t+=dt);G.fx=G.fx.filter(f=>f.t<.9);
+  draw();hud();
+  G.raf=requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawBg();
+  G.signs.forEach(drawSign);
+  if(G.finishX!==null)drawFinish(G.finishX);
+  G.obs.forEach(drawObs);
+  G.items.forEach(drawItem);
+  drawPlayer(G.p);
+  // 状态提示
+  const st=[];if(G.p.dash>0)st.push('SU7 冲刺 '+(G.p.dash/1000).toFixed(1)+'s');
+  if(G.magnet>0)st.push('小爱吸米粒 '+(G.magnet/1000).toFixed(1)+'s');if(G.p.shield)st.push('手环护盾');
+  ctx.font='700 13px sans-serif';ctx.textAlign='left';ctx.fillStyle='#ffd24d';ctx.fillText(st.join('   '),12,22);
+  G.fx.forEach(f=>{ctx.globalAlpha=1-f.t/.9;ctx.fillStyle=f.color;ctx.font='800 15px sans-serif';ctx.textAlign='center';ctx.fillText(f.text,f.x,f.y-f.t*40);ctx.globalAlpha=1});
+}
+function end(win){
+  if(G.over)return;G.over=true;cancelAnimationFrame(G.raf);
+  if(win){G.score+=10;beep(660,.15);setTimeout(()=>beep(880,.15),120);setTimeout(()=>beep(1175,.3),240)}
+  const prev=getBest();setBest(Math.max(prev,G.score));
+  let t=win?'到达发布会现场':'摔倒了，再跑一次';
+  if(win)t+=G.lives===3?'，零失误':'';
+  if(prev&&G.score>prev)t+='，新纪录';
+  $('e-title').textContent=t;$('e-score').textContent=G.score;
+  const pr=G.products;
+  $('e-sub').textContent='收集 手机 '+pr.phone+' · 手环 '+pr.band+' · 小爱 '+pr.speaker+' · SU7 '+pr.car+'　点亮价值观 '+G.lit+'/8';
+  $('vals').innerHTML=VALUES.map((v,k)=>{const on=k<G.lit;return'<div class="v'+(on?' on':'')+'">'+(on?v[0]:'？？？')+'<small>'+(on?v[1]:'跑得更远解锁')+'</small></div>'}).join('');
+  show('s-end');
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump()}});
+$('btn-start').onclick=()=>{beep(660,.1);init()};
+$('btn-again').onclick=()=>{beep(660,.1);init()};
+$('btn-copy').onclick=()=>{
+  const txt='我在《米粉园区跑酷》拿了 '+G.score+' 分，点亮 '+G.lit+'/8 条小米价值观。来挑战我！';
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('已复制'),()=>prompt('复制战绩：',txt));
+};
+</script>
+</body>
+</html>

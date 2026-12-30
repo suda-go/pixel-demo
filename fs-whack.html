@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>价值观打地鼠</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+:root{--o:#ff6900;--ink:#1d1a17;--mute:#8a837b;--line:#ebe5dd;--bg:#f5f1eb;--bad:#2b2622}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#app{position:relative;width:100%;max-width:480px;height:100%;margin:0 auto;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;gap:14px;padding:22px 16px;overflow-y:auto}
+.screen.on{display:flex}
+.logo{width:44px;height:44px;background:var(--o);border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff}
+h1{margin:0;font-size:32px;line-height:1.25}
+.o{color:var(--o)}
+p{margin:0;color:#6d665e;line-height:1.8;font-size:15px}
+p b{color:var(--ink)}
+.btn{background:var(--o);color:#fff;border:0;border-radius:16px;padding:16px;font-size:18px;font-weight:800;width:100%;box-shadow:0 6px 16px #ff690040;font-family:inherit;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 0 var(--line),0 2px 8px #0000000d}
+.btn:active{transform:scale(.97)}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lg{background:#fff;border-radius:14px;padding:10px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 1px 0 var(--line)}
+.lg .card{position:relative;width:70px;height:76px;transform:none}
+.lg b{font-size:15px}
+.lg small{font-size:12px;color:var(--mute);line-height:1.5}
+.props{background:#fff;border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;box-shadow:0 1px 0 var(--line)}
+.pp{display:flex;gap:8px;align-items:center;font-size:13px;color:#6d665e;line-height:1.4}
+.pp i{flex:none;width:30px;height:30px;border-radius:9px;background:#eef5fc;color:#2f6fb0;display:flex;align-items:center;justify-content:center}
+.pp i svg{width:20px;height:20px}
+.pp b{display:block;color:var(--ink);font-size:13px}
+/* 游戏 */
+#s-game{padding:14px 14px 18px;gap:10px}
+.hud{display:flex;justify-content:space-between;align-items:center}
+.hud .n{font-size:32px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.hud small{display:block;font-size:11px;color:var(--mute);font-weight:600;margin-bottom:2px}
+.hearts{font-size:22px;letter-spacing:3px;color:var(--o)}
+.combo{text-align:center}
+.combo .n{color:var(--o)}
+.tbar{height:8px;background:#e6ded2;border-radius:4px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--o);width:100%;transition:background .3s}
+.tbar.low i{background:#e53935}
+.buffs{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;align-items:center}
+.buffs span{background:#1d1a17;color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:700}
+.buffs span.x2{background:#2f6fb0}
+.board{position:relative;background:linear-gradient(#a9cf8e,#8fbf74);border-radius:22px;padding:10px 8px 12px;box-shadow:inset 0 -6px 0 #7aa862,0 8px 20px #3a5a2a26}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 6px}
+.hole{position:relative;aspect-ratio:1/1.12}
+.pit{position:absolute;left:5%;right:5%;bottom:5%;height:30%;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#2a1d14 0,#4a3424 55%,#6b4c33 100%)}
+.win{position:absolute;left:6%;right:6%;top:0;bottom:19%;overflow:hidden;border-radius:0 0 40% 40%/0 0 22% 22%}
+.lip{position:absolute;left:3%;right:3%;bottom:3%;height:14%;border-radius:0 0 50% 50%/0 0 100% 100%;background:linear-gradient(#8a6a4a,#6b4c33);pointer-events:none}
+.card{position:absolute;left:8%;right:8%;bottom:0;height:90%;border-radius:16px 16px 10px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transform:translateY(108%);transition:transform .13s ease-out;padding:4px 2px 10px;text-align:center}
+.card.up{transform:none}
+.card svg{width:46%;height:auto;flex:none}
+.card .t{font-size:12px;font-weight:800;line-height:1.15;white-space:pre-line}
+.card .tag{position:absolute;top:3px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;border-radius:6px;padding:0 5px;line-height:14px;white-space:nowrap}
+.card.prob svg,.card.prod svg{width:36%;margin-top:12px}
+.card.prob{background:linear-gradient(#3a322c,#221c18);color:#fff;box-shadow:inset 0 -4px 0 #00000055}
+.card.prob .tag{background:#e53935;color:#fff}
+.card.val{background:linear-gradient(#ff8a3d,#ff6900);color:#fff;box-shadow:inset 0 -4px 0 #d95500}
+.card.prod{background:#fff;color:#1d1a17;box-shadow:inset 0 -4px 0 #d9e6f2,0 0 0 3px #4a9be0 inset}
+.card.prod .tag{background:#2f6fb0;color:#fff}
+.card.prod svg{color:#2f6fb0}
+.card.hit{animation:squash .22s ease-in forwards}
+@keyframes squash{0%{transform:scale(1.08,.9)}100%{transform:translateY(108%) scale(.9,1)}}
+.card.oops{animation:oops .32s}
+@keyframes oops{25%{transform:translateX(-5px) rotate(-4deg)}75%{transform:translateX(5px) rotate(4deg)}}
+.hole.frozen .card{filter:saturate(.6) brightness(1.05);box-shadow:0 0 0 3px #9fd3f2 inset}
+.fly{position:absolute;left:50%;top:-6%;transform:translateX(-50%);font-weight:900;font-size:15px;white-space:nowrap;pointer-events:none;z-index:5;animation:fly .9s ease-out forwards;background:#fff;border-radius:10px;padding:3px 8px;box-shadow:0 3px 8px #0003;line-height:1.2}
+.fly small{display:block;font-size:11px;font-weight:800;text-align:center}
+@keyframes fly{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.05)}100%{opacity:0;transform:translate(-50%,-34px)}}
+.hammer{position:absolute;width:56px;height:56px;pointer-events:none;z-index:6;transform-origin:80% 80%;animation:ham .18s ease-out forwards}
+@keyframes ham{0%{transform:rotate(-55deg)}60%{transform:rotate(8deg)}100%{transform:rotate(0)}}
+.banner{position:absolute;left:0;right:0;top:38%;text-align:center;pointer-events:none;z-index:8;opacity:0}
+.banner b{display:inline-block;background:#1d1a17e6;color:#fff;border-radius:16px;padding:10px 18px;font-size:18px}
+.banner b small{display:block;font-size:12px;font-weight:600;color:#ffc9a3;margin-top:2px}
+.banner.show{animation:ban 1.2s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(.8)}15%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.flash{position:absolute;inset:0;pointer-events:none;z-index:7;opacity:0}
+.flash.red{background:radial-gradient(transparent 50%,#e5393566)}
+.flash.blue{background:radial-gradient(transparent 50%,#4a9be066)}
+.flash.on{animation:fl .45s}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;min-height:0}
+.keys{display:flex;justify-content:center;gap:16px;font-size:13px;color:#6d665e;font-weight:600}
+.keys span{display:flex;align-items:center;gap:6px}
+.k{width:16px;height:16px;border-radius:5px;display:inline-block}
+.k.prob{background:#2b2622}.k.val{background:#ff6900}.k.prod{background:#fff;box-shadow:0 0 0 2px #4a9be0 inset}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:90px;font-weight:900;color:var(--o);pointer-events:none;z-index:9;text-shadow:0 4px 0 #fff}
+/* 结算 */
+.big{font-size:64px;font-weight:900;color:var(--o);text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.tt{text-align:center;font-size:20px;font-weight:700}
+.sub{text-align:center;font-size:14px;color:var(--mute)}
+.rows{background:#fff;border-radius:16px;padding:4px 16px;box-shadow:0 1px 0 var(--line)}
+.row{display:flex;justify-content:space-between;padding:10px 0;font-size:15px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row span:first-child{color:#6d665e}
+.row span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vc{background:#fff;border-radius:14px;padding:10px;display:flex;gap:8px;align-items:center;box-shadow:0 1px 0 var(--line);font-size:12px;color:var(--mute);line-height:1.4}
+.vc svg{flex:none;width:30px;height:30px}
+.vc b{display:block;font-size:13px;color:var(--ink)}
+.vc.off{opacity:.45}
+.vc.off svg rect{fill:#c9c1b6}
+.toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:#1d1a17e6;color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="screen on" id="s-start">
+  <div class="logo">mi</div>
+  <h1>价值观<span class="o">打地鼠</span></h1>
+  <p>16 个洞里会冒出三种东西，<b>看清楚再打</b>：</p>
+  <div class="legend" id="legend"></div>
+  <p>打掉问题 <b>+1 分</b>，连击越高分越高。<b>漏掉问题</b>或<b>误打价值观</b>都会扣一颗心，3 颗心用完结束。</p>
+  <div class="props" id="props"></div>
+  <p>一局 <b>45 秒</b>，越往后冒得越快。<b>按得分排名</b>。</p>
+  <div style="flex:1"></div>
+  <button class="btn" id="btn-start">开始</button>
+</div>
+
+<div class="screen" id="s-game">
+  <div class="hud">
+    <div><small>得分</small><span class="n" id="score">0</span></div>
+    <div class="combo"><small id="mult">连击</small><span class="n" id="combo">0</span></div>
+    <div style="text-align:right"><small id="time">45 秒</small><span class="hearts" id="hearts">♥♥♥</span></div>
+  </div>
+  <div class="tbar" id="tbarw"><i id="tbar"></i></div>
+  <div class="buffs" id="buffs"></div>
+  <div class="stage"><div class="board" id="board"><div class="grid" id="grid"></div></div>
+  <div class="keys"><span><i class="k prob"></i>问题：打</span><span><i class="k val"></i>价值观：别打</span><span><i class="k prod"></i>产品：道具</span></div></div>
+  <div class="banner" id="banner"></div>
+  <div class="flash" id="flash"></div>
+  <div class="count" id="count"></div>
+</div>
+
+<div class="screen" id="s-end">
+  <div class="tt" id="e-title"></div>
+  <div class="big" id="e-score"></div>
+  <div class="sub" id="e-sub"></div>
+  <div class="rows" id="e-rows"></div>
+  <p style="font-size:13px">每打掉一种问题，就点亮它所违背的那条价值观：</p>
+  <div class="vgrid" id="e-vals"></div>
+  <div style="flex:1"></div>
+  <button class="btn" id="btn-again">再来一局</button>
+  <button class="btn ghost" id="btn-copy">复制战绩</button>
+</div>
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ========== 配置 ========== */
+const ROUND=45;
+const VALUES=[
+ ['和用户\n交朋友','和用户交朋友','真诚对待用户，才能赢得信任'],
+ ['工程师\n思维','工程师思维','技术为本，敢于探索'],
+ ['主人翁\n精神','主人翁精神','不让事情掉在地上'],
+ ['信任\n第一','信任第一','坦诚沟通，事情都摆在桌面上说'],
+ ['共创\n共识','共创共识','决策之后，坚定执行'],
+ ['结果\n导向','结果导向','凭数据发言，拿结果说话'],
+ ['坚韧\n乐观','坚韧乐观','永远相信美好的事情即将发生'],
+ ['持续\n成长','持续成长','追求极致，成为更优秀的自己']];
+// 问题：[卡片文字, 违背的价值观序号]
+const PROBLEMS=[
+ ['敷衍\n用户',0],['用户吐槽\n没人回',0],
+ ['不敢\n试错',1],['凑合\n能用',1],
+ ['推诿\n扯皮',2],['不是我\n的活',2],
+ ['表里\n不一',3],['报喜\n不报忧',3],
+ ['各自\n为战',4],['闭门\n造车',4],
+ ['只走\n过场',5],['没有\n结果',5],
+ ['遇难\n就退',6],['怨天\n尤人',6],
+ ['原地\n踏步',7],['不愿\n复盘',7]];
+const PRODUCTS={
+ car:{name:'小米\nSU7',full:'小米 SU7',fx:'得分 ×2，持续 6 秒'},
+ ai:{name:'小爱\n同学',full:'小爱同学',fx:'"暂停一下"：全场冻结 3 秒'},
+ vac:{name:'扫地\n机器人',full:'扫地机器人',fx:'一键清扫场上所有问题'},
+ band:{name:'小米\n手环',full:'小米手环',fx:'护盾：抵挡一次失误'},
+ phone:{name:'小米\n手机',full:'小米手机',fx:'快充：时间 +5 秒'}};
+const GLYPHS={
+ v0:'M12 19.5s-7-4.2-7-9.3A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.2c0 5.1-7 9.3-7 9.3z',
+ v1:'M9.5 17.5h5M10.5 20.5h3M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5.9 1.1.9 1.9v.6h5v-.6c0-.8.3-1.4.9-1.9A5.8 5.8 0 0 0 12 3.5z',
+ v2:'M7 21V4M7 4.5h10.5l-2.6 3.8 2.6 3.7H7',
+ v3:'M12 3l7 2.8v5.4c0 4.4-3 8.1-7 9.8-4-1.7-7-5.4-7-9.8V5.8L12 3zM8.8 12.2l2.2 2.2 4.2-4.3',
+ v4:'M14 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0M7.5 17.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M20.5 17.5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 7.8l-4.2 7.6M13 7.8l4.2 7.6M7.6 17.5h8.8',
+ v5:'M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0M13 12a1 1 0 1 1-2 0a1 1 0 1 1 2 0',
+ v6:'M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8',
+ v7:'M12 21v-9M12 12c0-4-2.8-6.5-7-6.5 0 4.2 2.8 6.5 7 6.5zM12 14.5c0-4 2.8-6.5 7-6.5 0 4.2-2.8 6.5-7 6.5z',
+ prob:'M12 3.5l9 16H3z M12 9.5v4.5 M12 17h.01',
+ car:'M2.5 15.5v-2.2c0-.8.4-1.4 1.1-1.7L7 10.2l2.4-2.9c.4-.5 1-.8 1.6-.8h4.2c.7 0 1.3.3 1.7.9l2.1 2.9 1.6.6c.8.3 1.3 1 1.3 1.9v2.5h-2M5.5 15.5h11M9.5 16a2 2 0 1 1-4 0a2 2 0 1 1 4 0M19.5 16a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
+ ai:'M6.5 8.5a5.5 5.5 0 0 1 11 0v7a5.5 5.5 0 0 1-11 0zM13.2 8a1.2 1.2 0 1 1-2.4 0a1.2 1.2 0 1 1 2.4 0M9.5 13h5M9.5 15.5h5',
+ vac:'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M14.4 9.5a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 1 1 4.8 0M7 15.5h10',
+ band:'M9.5 6V2.5h5V6M9.5 18v3.5h5V18M8 9a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3zM12 10v2.2l1.4 1',
+ phone:'M7 5a2.5 2.5 0 0 1 2.5-2.5h5A2.5 2.5 0 0 1 17 5v14a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19zM10.5 18.5h3'};
+
+/* ========== 工具 ========== */
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.random()*a.length|0];
+function show(id){document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));$(id).classList.add('on')}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1300)}
+function svg(g,w){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+GLYPHS[g]+'"/></svg>'}
+function tileSvg(v){return '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#ff6900"/><g transform="translate(12 12) scale(.66) translate(-12 -12)"><path d="'+GLYPHS['v'+v]+'" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>'}
+function cardHTML(it){
+  if(it.type==='prob')return '<span class="tag">问题</span>'+svg('prob',2.2)+'<span class="t">'+it.text+'</span>';
+  if(it.type==='val')return svg('v'+it.v,2.4)+'<span class="t">'+VALUES[it.v][0]+'</span>';
+  return '<span class="tag">道具</span>'+svg(it.k,1.8)+'<span class="t">'+PRODUCTS[it.k].name+'</span>';
+}
+let AC;
+function beep(f,d,v,type){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=v||.07;
+ g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function vib(n){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
+function getBest(){try{return+localStorage.getItem('mi-whack16-best')||0}catch(e){return 0}}
+function setBest(v){try{localStorage.setItem('mi-whack16-best',v)}catch(e){}}
+function banner(t,s){const b=$('banner');b.innerHTML='<b>'+t+(s?'<small>'+s+'</small>':'')+'</b>';b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
+function flash(c){const f=$('flash');f.className='flash '+c;void f.offsetWidth;f.classList.add('on')}
+
+/* ========== 游戏 ========== */
+let G;
+const HAMMER='<svg viewBox="0 0 56 56"><rect x="30" y="26" width="6" height="28" rx="3" transform="rotate(-45 33 40)" fill="#8a6a4a"/><rect x="6" y="8" width="30" height="18" rx="6" transform="rotate(-45 21 17)" fill="#ff6900"/><rect x="8" y="12" width="26" height="4" rx="2" transform="rotate(-45 21 14)" fill="#ffffff66"/></svg>';
+function init(){
+  G={left:ROUND,t:0,score:0,combo:0,best:0,lives:3,hits:0,missed:0,wrong:0,props:0,saved:0,
+     holes:Array(16).fill(null),acc:0,state:'count',cd:2.4,last:performance.now(),
+     x2:0,freeze:0,shield:false,lastProd:-99,beat:new Set(),over:false};
+  const g=$('grid');g.innerHTML='';
+  for(let i=0;i<16;i++){const h=document.createElement('div');h.className='hole';
+    h.innerHTML='<div class="pit"></div><div class="win"></div><div class="lip"></div>';
+    h.addEventListener('pointerdown',e=>{e.preventDefault();tap(i,h)});g.appendChild(h)}
+  hud();show('s-game');cancelAnimationFrame(G.raf);G.raf=requestAnimationFrame(loop);
+}
+function mult(){return Math.min(3,1+Math.floor(G.combo/6))*(G.x2>0?2:1)}
+function hud(){
+  $('score').textContent=G.score;$('combo').textContent=G.combo;
+  const m=mult();$('mult').textContent=m>1?'连击 ×'+m:'连击';
+  $('time').textContent=Math.max(0,Math.ceil(G.left))+' 秒';
+  $('tbar').style.width=Math.max(0,G.left/ROUND*100)+'%';$('tbarw').classList.toggle('low',G.left<10);
+  $('hearts').textContent='♥'.repeat(Math.max(0,G.lives))+'♡'.repeat(Math.max(0,3-G.lives));
+  const b=[];
+  if(G.x2>0)b.push('<span class="x2">SU7 得分 ×2 · '+G.x2.toFixed(1)+'s</span>');
+  if(G.freeze>0)b.push('<span class="x2">小爱：全场冻结 · '+G.freeze.toFixed(1)+'s</span>');
+  if(G.shield)b.push('<span class="x2">手环护盾</span>');
+  $('buffs').innerHTML=b.join('');
+}
+function loop(now){
+  const dt=Math.min((now-G.last)/1000,.05);G.last=now;
+  if(G.state==='count'){G.cd-=dt;const n=Math.ceil(G.cd/0.8);$('count').textContent=G.cd>0?(n>0?n:''):'';if(G.cd<=0){G.state='play';$('count').textContent='';beep(880,.15)}}
+  else if(G.state==='play'){
+    G.t+=dt;G.left-=dt;
+    if(G.x2>0)G.x2=Math.max(0,G.x2-dt);
+    const frozen=G.freeze>0;if(frozen)G.freeze=Math.max(0,G.freeze-dt);
+    document.querySelectorAll('.hole').forEach(h=>h.classList.toggle('frozen',frozen));
+    if(!frozen){
+      G.holes.forEach((it,i)=>{if(!it||it.gone)return;it.life-=dt;if(it.life<=0)expire(i)});
+      const p=Math.min(1,G.t/ROUND);
+      G.acc+=dt;if(G.acc>=.62-p*.32){G.acc=0;spawn(p)}
+      if(Math.random()<dt*(.4+p*.8))spawn(p);
+    }
+    if(G.left<=0){end();return}
+  }
+  hud();G.raf=requestAnimationFrame(loop);
+}
+function spawn(p){
+  const free=G.holes.map((h,i)=>h?-1:i).filter(i=>i>=0);
+  const active=16-free.length,max=3+Math.round(p*4);
+  if(!free.length||active>=max)return;
+  const i=pick(free),r=Math.random();let it;
+  const ttl=1.55-p*.6;
+  if(G.t-G.lastProd>5&&r<.11){it={type:'prod',k:pick(Object.keys(PRODUCTS)),life:1.3};G.lastProd=G.t}
+  else if(r<.4){it={type:'val',v:Math.random()*8|0,life:ttl+.25}}
+  else{const q=pick(PROBLEMS);it={type:'prob',text:q[0],v:q[1],life:ttl}}
+  const win=$('grid').children[i].querySelector('.win');
+  const el=document.createElement('div');el.className='card '+it.type;el.innerHTML=cardHTML(it);win.appendChild(el);
+  it.el=el;G.holes[i]=it;requestAnimationFrame(()=>el.classList.add('up'));
+}
+function remove(i,cls){
+  const it=G.holes[i];if(!it)return;it.gone=true;
+  if(cls)it.el.classList.add(cls);else it.el.classList.remove('up');
+  setTimeout(()=>{it.el.remove();if(G.holes[i]===it)G.holes[i]=null},cls==='oops'?320:220);
+}
+function fly(i,text,color,sub){
+  const h=$('grid').children[i],f=document.createElement('div');f.className='fly';f.style.color=color;
+  f.innerHTML=text+(sub?'<small>'+sub+'</small>':'');h.appendChild(f);setTimeout(()=>f.remove(),900);
+}
+function hammer(h,e){
+  const b=$('board').getBoundingClientRect(),r=h.getBoundingClientRect(),m=document.createElement('div');
+  m.className='hammer';m.innerHTML=HAMMER;m.style.left=(r.left-b.left+r.width*.35)+'px';m.style.top=(r.top-b.top-r.height*.1)+'px';
+  $('board').appendChild(m);setTimeout(()=>m.remove(),220);
+}
+function loseLife(reason,i){
+  if(G.shield){G.shield=false;fly(i,'护盾抵挡','#2f6fb0');beep(500,.15);flash('blue');return}
+  G.lives--;G.combo=0;flash('red');vib(60);beep(130,.25,.09,'square');
+  if(G.lives<=0){G.left=0}
+}
+function expire(i){
+  const it=G.holes[i];
+  if(it.type==='prob'){G.missed++;fly(i,'溜走了','#e53935');loseLife('miss',i)}
+  else if(it.type==='val')G.saved++;
+  remove(i);
+}
+function tap(i,h){
+  if(!G||G.state!=='play')return;
+  hammer(h);const it=G.holes[i];
+  if(!it||it.gone){beep(220,.05,.03);return}
+  if(it.type==='prob'){
+    G.combo++;G.best=Math.max(G.best,G.combo);G.hits++;G.beat.add(it.v);
+    const add=mult();G.score+=add;fly(i,'+'+add,'#1d1a17',VALUES[it.v][1]);
+    beep(520+Math.min(G.combo,20)*30,.08,.1);vib(15);remove(i,'hit');
+    if(G.combo>0&&G.combo%10===0)banner(G.combo+' 连击！','用价值观打败问题');
+  }else if(it.type==='val'){
+    G.wrong++;fly(i,'别打价值观','#e53935',VALUES[it.v][1]);it.el.classList.add('oops');loseLife('wrong',i);
+    setTimeout(()=>remove(i),300);it.gone=true;
+  }else{
+    G.props++;beep(990,.1);setTimeout(()=>beep(1320,.15),80);vib(20);remove(i,'hit');
+    const P=PRODUCTS[it.k];banner(P.full,P.fx);
+    if(it.k==='car')G.x2=6;
+    if(it.k==='ai')G.freeze=3;
+    if(it.k==='band')G.shield=true;
+    if(it.k==='phone'){G.left=Math.min(ROUND+20,G.left+5);fly(i,'+5 秒','#2f6fb0')}
+    if(it.k==='vac'){let n=0;G.holes.forEach((o,j)=>{if(o&&!o.gone&&o.type==='prob'){n++;G.hits++;G.combo++;G.beat.add(o.v);G.score+=mult();fly(j,'清扫','#2f6fb0');remove(j,'hit')}});G.best=Math.max(G.best,G.combo);if(!n)fly(i,'场上没有问题','#2f6fb0')}
+  }
+  hud();
+}
+function end(){
+  if(G.over)return;G.over=true;G.state='over';cancelAnimationFrame(G.raf);
+  const prev=getBest(),nb=G.score>prev;if(nb)setBest(G.score);
+  const alive=G.lives>0;
+  let t=G.score>=80?'问题终结者':G.score>=50?'价值观守护者':G.score>=25?'靠谱的米粉':'新米上岗';
+  $('e-title').textContent=(alive?'时间到 · ':'失误太多 · ')+t+(nb&&prev?' · 新纪录':'');
+  $('e-score').textContent=G.score+' 分';
+  $('e-sub').textContent=alive?'用 '+G.beat.size+' 条价值观打败了 '+G.hits+' 个问题':'3 颗心用完了，再来一局吧';
+  const rows=[['打掉问题',G.hits+' 个'],['漏掉问题',G.missed+' 个'],['误打价值观',G.wrong+' 次'],['放过价值观（正确）',G.saved+' 次'],['使用道具',G.props+' 个'],['最高连击',G.best],['个人最高分',(nb?G.score:prev)+' 分']];
+  $('e-rows').innerHTML=rows.map(r=>'<div class="row"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('');
+  $('e-vals').innerHTML=VALUES.map((v,k)=>'<div class="vc'+(G.beat.has(k)?'':' off')+'">'+tileSvg(k)+'<div><b>'+v[1]+'</b>'+v[2]+'</div></div>').join('');
+  beep(660,.15);setTimeout(()=>beep(880,.15),120);setTimeout(()=>beep(1175,.3),240);
+  show('s-end');
+}
+
+/* ========== 启动页 ========== */
+$('legend').innerHTML=[
+  ['prob',{type:'prob',text:'推诿\n扯皮'},'问题','打！<br>漏掉扣一颗心'],
+  ['val',{type:'val',v:2},'价值观','别打！<br>误打扣一颗心'],
+  ['prod',{type:'prod',k:'car'},'产品道具','可以打<br>获得加持效果']
+].map(([c,it,n,s])=>'<div class="lg"><div class="card '+c+'">'+cardHTML(it)+'</div><b>'+n+'</b><small>'+s+'</small></div>').join('');
+$('props').innerHTML=Object.entries(PRODUCTS).map(([k,P])=>'<div class="pp"><i>'+svg(k,1.8)+'</i><div><b>'+P.full+'</b>'+P.fx+'</div></div>').join('');
+$('btn-start').onclick=()=>{beep(660,.1);init()};
+$('btn-again').onclick=()=>{beep(660,.1);init()};
+$('btn-copy').onclick=()=>{
+  const txt='我在《价值观打地鼠》拿了 '+G.score+' 分，用 '+G.beat.size+' 条小米价值观打败了 '+G.hits+' 个问题，最高 '+G.best+' 连击。来挑战我！';
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('已复制'),()=>prompt('复制战绩：',txt));
+};
+</script>
+</body>
+</html>
