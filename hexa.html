@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>价值观六边形叠叠乐</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:8px;background:#fff1e3;min-height:100vh;user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#3a2a1c}
+h3{margin:4px;text-align:center}
+.sub{font-size:11px;color:#8a6a50;text-align:center;margin-bottom:4px;line-height:1.4}
+#main{width:min(560px,100%);margin:0 auto}
+#mute{position:fixed;top:8px;right:8px;z-index:60;font-size:20px;border:0;background:#fff;border-radius:50%;width:38px;height:38px;box-shadow:0 2px 6px #0003;cursor:pointer}
+#hud{display:flex;justify-content:space-around;font-size:13px;background:#fff;border-radius:10px;padding:6px;margin-bottom:5px}
+#hud b{color:#ff6900}
+#goals{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.gc{font-size:12px;background:#fff;border-radius:12px;padding:2px 8px;border:1.5px solid #ffd2a8}
+.gc.ok{background:#e6f7e6;border-color:#7cc47c;color:#2d7a2d}
+#wall{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:6px}
+.wc{position:relative;border-radius:8px;text-align:center;padding:3px 0 2px;background:#fff;border:2px solid var(--c);cursor:pointer;line-height:1.15;transition:filter .3s}
+.wc i{font-style:normal;font-size:17px;display:block}
+.wc b{font-size:10px;display:block;color:#5a4636;white-space:nowrap}
+.wc em{font-style:normal;font-size:12px;font-weight:800;color:var(--c);display:block}
+.wc.dim{filter:grayscale(.85);opacity:.7}
+.wc.flash{animation:fl .9s}
+@keyframes fl{0%{transform:scale(1);box-shadow:0 0 0 0 var(--c)}30%{transform:scale(1.18);box-shadow:0 0 14px 5px var(--c);background:#fff7d6}100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
+#boardwrap{position:relative;background:#ffe8cf;border-radius:14px;box-shadow:0 5px 0 #e0b98f;overflow:hidden}
+#board{display:block;width:100%;touch-action:none}
+#chain{position:absolute;left:0;right:0;top:6px;text-align:center;pointer-events:none}
+#chain span,#toast span{display:inline-block;background:#3a2a1c;color:#ffe08a;border-radius:16px;padding:4px 12px;font-size:13px;font-weight:700;animation:pop .35s;max-width:96%}
+#toast{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none}
+#toast span{background:#ff6900;color:#fff}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+#hint{min-height:22px;font-size:12px;color:#7a5a40;padding:4px 2px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{border:2px solid var(--c);background:#fff;border-radius:14px;padding:2px 8px;font-size:12px;cursor:pointer}
+#tray{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 6px}
+.slot{background:#fff;border-radius:12px;text-align:center;padding:4px 2px;border:2px solid transparent;cursor:pointer;touch-action:none;min-height:130px}
+.slot canvas{width:96px;height:96px;display:block;margin:0 auto;pointer-events:none}
+.slot .cap{font-size:11px;color:#7a5a40;min-height:15px}
+.slot.sel{border-color:#ff6900;box-shadow:0 0 0 3px #ffcf9f;transform:translateY(-3px)}
+.slot.empty{opacity:.3;cursor:default}
+.slot.in{animation:sl .35s}
+@keyframes sl{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:6px}
+.tl{border:2px solid #ffb877;background:#fff;border-radius:10px;padding:5px 6px;text-align:left;cursor:pointer;font-family:inherit}
+.tl b{font-size:13px;display:block}
+.tl small{font-size:10.5px;color:#8a6a50;display:block}
+.tl.on{background:#fff0e0;border-color:#ff6900;box-shadow:0 0 0 2px #ffcf9f}
+.tl.zero{opacity:.45}
+#ticker{overflow:hidden;white-space:nowrap;background:#fff;border-radius:8px;font-size:12px;padding:4px 0;margin-bottom:6px;color:#7a5a40}
+#tickIn{display:inline-block;padding-left:0;animation:mq 60s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+#demo{border:2px dashed #ff6900;border-radius:12px;padding:8px;margin-top:8px;background:#fffaf4}
+#demo h4{margin:0 0 6px;font-size:13px;color:#ff6900}
+#demo button{border:0;background:#ff6900;color:#fff;border-radius:8px;padding:7px 10px;margin:2px;font-size:13px;cursor:pointer;font-family:inherit}
+#demo button.g{background:#8a6a50}
+#card{position:fixed;left:50%;top:22%;transform:translate(-50%,-30px) scale(.6);z-index:70;background:#fff;border:4px solid var(--c,#ff6900);border-radius:18px;padding:12px 18px;text-align:center;box-shadow:0 10px 30px #0004;opacity:0;pointer-events:none;transition:all .25s;width:min(300px,86vw)}
+#card.show{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+#card .ci{font-size:54px;line-height:1.1}
+#card .cn{font-size:20px;font-weight:800;color:var(--c)}
+#card .cd{font-size:13px;margin:4px 0;color:#4a3a2c}
+#card .ca{font-size:13px;background:#fff4e6;border-radius:8px;padding:4px 6px;margin-top:4px}
+#card .cc{font-size:12px;color:#8a6a50;margin-top:4px}
+#card .cf{display:inline-block;margin-top:4px;background:#ffd54f;color:#6b4a00;border-radius:10px;padding:1px 10px;font-weight:800;font-size:12px}
+#modal{position:fixed;inset:0;background:#000a;z-index:80;display:none;align-items:center;justify-content:center;padding:10px}
+#modal.show{display:flex}
+#sheet{background:#fff;border-radius:16px;padding:14px;width:min(480px,100%);max-height:92vh;overflow:auto;box-shadow:0 10px 40px #0007}
+#sheet h2{margin:0 0 6px;font-size:19px;text-align:center;color:#ff6900}
+#sheet p{margin:4px 0;font-size:13px;line-height:1.5}
+.btn{border:0;background:#ff6900;color:#fff;border-radius:10px;padding:9px 16px;font-size:15px;margin:4px;cursor:pointer;font-family:inherit}
+.btn.g{background:#c9b29c}
+.brow{text-align:center;margin-top:8px}
+.fv{display:flex;gap:8px;align-items:flex-start;background:#fff8f0;border-radius:10px;padding:6px 8px;margin:4px 0;border-left:5px solid var(--c)}
+.fv .ic{font-size:26px}
+.fv .tx{font-size:12.5px;line-height:1.4}
+.fv .tx b{font-size:14px;color:var(--c)}
+.srow{display:flex;gap:8px;align-items:center;border-left:6px solid var(--c);background:#fff8f0;border-radius:8px;margin:4px 0;padding:5px 8px}
+.srow.zero{opacity:.55}
+.srow .ic{font-size:24px}
+.srow .tx{flex:1;font-size:12px;line-height:1.35}
+.srow .tx b{font-size:14px}
+.srow .n{font-size:22px;font-weight:900;color:var(--c);min-width:46px;text-align:right}
+.opt{display:block;width:100%;text-align:left;border:2px solid #ffb877;background:#fff;border-radius:10px;padding:9px;margin:5px 0;font-size:15px;cursor:pointer;font-family:inherit}
+.opt.right{background:#dff5df;border-color:#3fa53f}
+.opt.wrong{background:#fde0dc;border-color:#e53935}
+.persona{text-align:center;font-size:18px;font-weight:800;margin:4px 0 8px}
+.persona span{background:#ff6900;color:#fff;border-radius:12px;padding:2px 12px}
+.demotag{display:inline-block;background:#8a6a50;color:#fff;border-radius:8px;font-size:12px;padding:1px 8px;margin-left:6px}
+</style></head><body>
+<button id="mute" title="静音">🔊</button>
+<div id="main">
+  <h3>🧩 价值观六边形叠叠乐</h3>
+  <div class="sub" id="seedNote"></div>
+  <div id="hud"></div>
+  <div id="goals"></div>
+  <div id="wall"></div>
+  <div id="boardwrap"><canvas id="board"></canvas><div id="chain"></div><div id="toast"></div></div>
+  <div id="hint"></div>
+  <div id="tray"></div>
+  <div id="tools"></div>
+  <div id="ticker"><div id="tickIn"></div></div>
+  <div id="demo">
+    <h4>🛠 演示模式 <span style="font-weight:400;color:#8a6a50">(演示会提高同色出牌概率、道具不限次,结算不计入最好成绩)</span></h4>
+    <button id="dA">🤖 自动放一叠</button><button id="dL">▶ 自动玩本关</button><button id="dN">⏭ 跳到下一关</button><button id="dAll">🏁 自动通关</button><button id="dEnd">⚡ 直接看结算</button><button id="dStop" class="g">⏹ 停止</button>
+  </div>
+</div>
+<div id="card"></div>
+<div id="modal"><div id="sheet"></div></div>
+<script>
+//#LOGIC-START
+var HX_CLEAR=10;
+var VALUES=[
+{id:0,full:'和用户交朋友',short:'用户',color:'#ff6900',icon:'🎧',desc:'真诚对待用户,才能赢得信任',persona:'用户的朋友',foe:{icon:'🚪',name:'闭门造车怪'},acts:['先听用户怎么说','回复每一条吐槽','把用户反馈带回团队','亲自试用自己做的产品','用户提的问题,当天有回音']},
+{id:1,full:'工程师思维',short:'工程师',color:'#1e88e5',icon:'📊',desc:'技术为本,敢于探索',persona:'数据派工程师',foe:{icon:'🎲',name:'拍脑袋精'},acts:['用数据说话','先做小实验','遇到问题先拆开查原因','把方案写成可复现的步骤','敢试新的技术路线']},
+{id:2,full:'主人翁精神',short:'主人翁',color:'#43a047',icon:'🙋',desc:'不让事情掉在地上',persona:'靠谱的主人翁',foe:{icon:'🗑️',name:'这事不归我'},acts:['主动补位','跟进到底','发现问题顺手认领','把别人漏掉的活接起来','事情做完才算做完']},
+{id:3,full:'信任第一',short:'信任',color:'#00acc1',icon:'🤝',desc:'坦诚沟通,事情都摆在桌面上说',persona:'坦诚的信任搭桥人',foe:{icon:'🌫️',name:'猜疑迷雾'},acts:['信息透明','先假设善意','有问题当面说清楚','承认自己的失误','把进展同步给相关的人']},
+{id:4,full:'共创共识',short:'共创',color:'#8e24aa',icon:'💡',desc:'决策之后,坚定执行',persona:'共创组局人',foe:{icon:'🕳️',name:'会议黑洞'},acts:['把分歧写下来','约定决策人','决策后全力执行','会前先把材料发给大家','保留意见,但执行到位']},
+{id:5,full:'结果导向',short:'结果',color:'#e53935',icon:'🎯',desc:'凭数据发言,拿结果说话',persona:'结果猎手',foe:{icon:'🎭',name:'过程幻影'},acts:['看交付不看过程','说清影响','用数据汇报进展','先定目标再动手','做完回头看目标达成没']},
+{id:6,full:'坚韧乐观',short:'坚韧',color:'#fbc02d',icon:'💪',desc:'永远相信美好的事情即将发生',persona:'坚韧乐天派',foe:{icon:'☁️',name:'丧气云'},acts:['复盘再出发','踩坑后爬起来','越难越相信能行','把失败当下次的经验','给低落的同事打打气']},
+{id:7,full:'持续成长',short:'成长',color:'#ec407a',icon:'🌱',desc:'追求极致,成为更优秀的自己',persona:'成长加速器',foe:{icon:'🟢',name:'舒适区史莱姆'},acts:['每天学一点','写个小分享','主动请同事点评','向做得更好的人请教','做完再多打磨一步']}
+];
+var PRODUCTS=[{k:'vac',icon:'🤖',name:'扫地机器人',act:'清一叠',val:'主人翁精神:没人管的我来清'},{k:'refresh',icon:'🔊',name:'小爱同学',act:'换一批',val:'持续成长:换个思路'},{k:'swap',icon:'📶',name:'小米路由器',act:'互换',val:'信任第一:坦诚交换信息'},{k:'gather',icon:'🏠',name:'米家互联',act:'聚一聚',val:'共创共识:大家往一处使劲'}];
+var LEVELS=[
+{n:1,title:'入门:从一次践行开始',R:2,colors:[0,1,2],obs:[0],focus:[0,1,2],goals:[{k:'any',n:3}]},
+{n:2,title:'用户与工程师',R:2,colors:[0,1,2,3],obs:[1,0],focus:[0,1],goals:[{k:'clr',vi:0,n:3},{k:'clr',vi:1,n:2}]},
+{n:3,title:'不让事情掉在地上',R:2,colors:[2,3,0,1],obs:[2,3,1],focus:[2,3],goals:[{k:'rep',vi:2},{k:'rep',vi:3}]},
+{n:4,title:'决策之后,坚定执行',R:3,colors:[4,5,3,6],obs:[4,5,6,3],focus:[4,5],goals:[{k:'clr',vi:4,n:3},{k:'clr',vi:5,n:2},{k:'rep',vi:4}]},
+{n:5,title:'八条全亮',R:3,colors:[0,1,2,3,4,5,6,7],obs:[7,6,5,4,3,2],focus:[0,1,2,3,4,5,6,7],goals:[{k:'all'}]}
+];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var HX_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+function hxMakeBoard(R){
+  var cells=[],map={};
+  for(var r=-R;r<=R;r++){for(var q=Math.max(-R,-r-R);q<=Math.min(R,-r+R);q++){map[q+','+r]=cells.length;cells.push({q:q,r:r,st:[],ob:null,nb:[]});}}
+  cells.forEach(function(c){HX_DIRS.forEach(function(d){var k=(c.q+d[0])+','+(c.r+d[1]);if(map[k]!==undefined)c.nb.push(map[k]);});});
+  return {R:R,cells:cells};
+}
+function hxClone(b){return {R:b.R,cells:b.cells.map(function(c){return {q:c.q,r:c.r,st:c.st.slice(),ob:c.ob?{vi:c.ob.vi}:null,nb:c.nb};})};}
+function hxTopRun(st){
+  if(!st.length)return {c:-1,n:0};
+  var c=st[st.length-1],n=1;
+  while(st.length-1-n>=0&&st[st.length-1-n]===c)n++;
+  return {c:c,n:n};
+}
+function hxIsEmpty(c){return c.st.length===0&&!c.ob;}
+function hxEmpty(b){var a=[];b.cells.forEach(function(c,i){if(hxIsEmpty(c))a.push(i);});return a;}
+function hxDoFlow(b,from,to){
+  var A=b.cells[from],B=b.cells[to],t=hxTopRun(A.st);
+  var toBefore=B.st.length;
+  for(var k=0;k<t.n;k++){B.st.push(A.st.pop());}
+  return {t:'flow',from:from,to:to,c:t.c,n:t.n,fromLeft:A.st.length,toBefore:toBefore};
+}
+function hxDoClear(b,i){
+  var C=b.cells[i],c=C.st[C.st.length-1];
+  C.st.splice(C.st.length-HX_CLEAR,HX_CLEAR);
+  var rep=[];
+  C.nb.forEach(function(j){var o=b.cells[j];if(o.ob&&o.ob.vi===c){rep.push({cell:j,vi:c});o.ob=null;}});
+  return {t:'clear',cell:i,c:c,left:C.st.length,repel:rep};
+}
+function hxNext(b){
+  var i,bi=-1,bn=0;
+  for(i=0;i<b.cells.length;i++){var t=hxTopRun(b.cells[i].st);if(t.n>=HX_CLEAR&&t.n>bn){bn=t.n;bi=i;}}
+  if(bi>=0)return hxDoClear(b,bi);
+  var best=null;
+  for(i=0;i<b.cells.length;i++){
+    var A=b.cells[i];if(!A.st.length)continue;
+    var ta=hxTopRun(A.st);
+    for(var k=0;k<A.nb.length;k++){
+      var j=A.nb[k];if(j<i)continue;
+      var B=b.cells[j];if(!B.st.length)continue;
+      var tb=hxTopRun(B.st);
+      if(ta.c!==tb.c)continue;
+      var sc=ta.n+tb.n;
+      if(!best||sc>best.sc){
+        var from;
+        if(ta.n<tb.n)from=i;else if(ta.n>tb.n)from=j;else from=(A.st.length<=B.st.length)?i:j;
+        best={sc:sc,from:from,to:from===i?j:i};
+      }
+    }
+  }
+  if(best)return hxDoFlow(b,best.from,best.to);
+  return null;
+}
+function hxSimulate(b){var ev=[],e,g=0;while((e=hxNext(b))&&g++<400)ev.push(e);return ev;}
+function hxPlace(b,i,st){if(!hxIsEmpty(b.cells[i]))return false;b.cells[i].st=st.slice();return true;}
+function hxSetupBoard(L,seed){
+  var b=hxMakeBoard(L.R),rng=mulberry32(seed*31+7),idx=[];
+  b.cells.forEach(function(c,i){if(!(c.q===0&&c.r===0))idx.push(i);});
+  for(var i=idx.length-1;i>0;i--){var j=Math.floor(rng()*(i+1)),t=idx[i];idx[i]=idx[j];idx[j]=t;}
+  L.obs.forEach(function(vi,k){b.cells[idx[k]].ob={vi:vi};});
+  return b;
+}
+function hxGenStack(rng,colors){
+  var h=2+Math.floor(rng()*5);
+  var nl=rng()<0.4?1:(rng()<0.65?2:3);
+  if(nl>h)nl=h;if(nl>colors.length)nl=colors.length;
+  var sizes=[],rem=h,k;
+  for(k=0;k<nl;k++){var s=(k===nl-1)?rem:1+Math.floor(rng()*(rem-(nl-k-1)));sizes.push(s);rem-=s;}
+  var st=[],prev=-1;
+  for(k=0;k<nl;k++){
+    var pool=colors.filter(function(c){return c!==prev;});
+    var c=pool[Math.floor(rng()*pool.length)];
+    for(var m=0;m<sizes[k];m++)st.push(c);
+    prev=c;
+  }
+  return st;
+}
+function hxGenBoost(rng,colors,b,need){
+  var tops=[];
+  b.cells.forEach(function(c){if(c.st.length){var t=hxTopRun(c.st).c;if(colors.indexOf(t)>=0&&tops.indexOf(t)<0)tops.push(t);}});
+  var needIn=need.filter(function(c){return colors.indexOf(c)>=0;});
+  var pri=tops.filter(function(c){return needIn.indexOf(c)>=0;});
+  var pool=pri.length?pri:(tops.length?tops:(needIn.length?needIn:colors));
+  if(rng()<0.25&&needIn.length)pool=needIn;
+  var c=pool[Math.floor(rng()*pool.length)];
+  var h=3+Math.floor(rng()*4),st=[];
+  if(rng()<0.3&&colors.length>1){var o=colors.filter(function(x){return x!==c;});var oc=o[Math.floor(rng()*o.length)];st.push(oc);if(rng()<0.5)st.push(oc);}
+  while(st.length<h)st.push(c);
+  return st;
+}
+function hxNewStat(){var z=function(){return [0,0,0,0,0,0,0,0];};return {any:0,clr:z(),rep:z()};}
+function hxGoalProgress(L,ls,cnt){
+  return L.goals.map(function(g){
+    if(g.k==='any')return {txt:'任意消除 '+g.n+' 次',cur:Math.min(ls.any,g.n),need:g.n,done:ls.any>=g.n};
+    if(g.k==='clr'){var V=VALUES[g.vi];return {txt:V.icon+V.full+' ×'+g.n,cur:Math.min(ls.clr[g.vi],g.n),need:g.n,done:ls.clr[g.vi]>=g.n};}
+    if(g.k==='rep'){var F=VALUES[g.vi].foe;return {txt:'击退 '+F.icon+F.name,cur:Math.min(ls.rep[g.vi],1),need:1,done:ls.rep[g.vi]>=1};}
+    var lit=cnt.filter(function(x){return x>0;}).length;
+    return {txt:'八条价值观全部点亮',cur:lit,need:8,done:lit>=8};
+  });
+}
+function hxGoalsDone(L,ls,cnt){return hxGoalProgress(L,ls,cnt).every(function(p){return p.done;});}
+function hxNeedColors(L,ls,cnt){
+  var a=[];
+  L.goals.forEach(function(g){
+    if(g.k==='clr'&&ls.clr[g.vi]<g.n)a.push(g.vi);
+    if(g.k==='rep'&&ls.rep[g.vi]<1)a.push(g.vi);
+    if(g.k==='all')for(var i=0;i<8;i++)if(!cnt[i])a.push(i);
+  });
+  return a;
+}
+function hxLose(b,trayLeft){return trayLeft>0&&hxEmpty(b).length===0;}
+//#LOGIC-END
+
+(function(){
+var $=function(id){return document.getElementById(id);};
+var KY=0.8,SQ3=1.7320508;
+var RULE='规则:同色顶层连续 10 片会消除,算一次「践行价值观」;紧挨着的反面角色,只有遇到对应颜色的消除才会被击退。';
+var FAKE=['小林 刚在「和用户交朋友」消除了 3 次 🎧','阿杰 击退了 🎲拍脑袋精','Mia 点亮了八条价值观 🎉','老周 完成了第 4 关 💡','小陈 解锁称号「价值观通」','小夏 连锁 ×5 · 共创共识','大刘 找同事帮忙复活了一次 🙋','Kiki 今天践行最多:持续成长 🌱'];
+var today=new Date();
+var dateStr=today.getFullYear()+'-'+('0'+(today.getMonth()+1)).slice(-2)+'-'+('0'+today.getDate()).slice(-2);
+var dateNum=today.getFullYear()*10000+(today.getMonth()+1)*100+today.getDate();
+function seedFor(i){return dateNum*131+i*7919+1;}
+var S={lv:0,board:null,tray:[null,null,null],sel:-1,tool:null,toolA:-1,busy:false,phase:'idle',score:0,maxChain:0,cnt:[0,0,0,0,0,0,0,0],repCnt:[0,0,0,0,0,0,0,0],ls:hxNewStat(),tools:{vac:2,swap:2,refresh:2,gather:2},reviveUsed:false,rngT:null,demo:false,auto:null,fast:false,quiz:null,allLit:false,forced:[],pl:null,best:0,drag:null,autoTicks:0,autoRef:0,qs:null,qi:0,qRight:0,done:false};
+try{S.best=parseInt(localStorage.getItem('hexa_best')||'0',10)||0;}catch(e){}
+function sp(){return S.fast?0.7:1;}
+var cv=$('board'),cx=cv.getContext('2d');
+var geo={s:30,ox:0,oy:0,W:360,H:300,dpr:1};
+var anim={fly:[],bounce:{},drop:{},ghosts:[],parts:[],floats:[]};
+var cardT=null,chainT=null,toastT=null;
+function shade(hex,p){var n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,t=p<0?0:255,k=Math.abs(p);return 'rgb('+Math.round((t-r)*k+r)+','+Math.round((t-g)*k+g)+','+Math.round((t-b)*k+b)+')';}
+function colOf(c){return VALUES[c].color;}
+function thFor(h){return Math.max(3,Math.min(9,70/Math.max(h,1)));}
+
+/* ---------- sound ---------- */
+var AC=null,muted=false;
+function ac(){if(AC===null){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=false;}}if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}return AC;}
+function tone(f,d,type,vol,f2,delay){
+  if(muted)return;var a=ac();if(!a)return;
+  try{var t=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(vol||0.08,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+0.03);}catch(e){}
+}
+var SFX={
+  place:function(){tone(220,0.12,'triangle',0.12,120);},
+  flow:function(k){tone(520+k*60,0.06,'square',0.04);},
+  clear:function(){[523,659,784,1047].forEach(function(f,i){tone(f,0.18,'triangle',0.09,0,i*0.07);});},
+  repel:function(){tone(300,0.15,'sawtooth',0.06,150);tone(600,0.2,'triangle',0.08,900,0.15);},
+  all:function(){[523,659,784,1047,1319,1568].forEach(function(f,i){tone(f,0.3,'triangle',0.09,0,i*0.1);});},
+  bad:function(){tone(200,0.25,'sawtooth',0.07,100);}
+};
+$('mute').addEventListener('click',function(){muted=!muted;$('mute').textContent=muted?'🔇':'🔊';});
+document.addEventListener('pointerdown',function(){ac();},true);
+
+/* ---------- layout & drawing ---------- */
+function layout(){
+  var R=S.board?S.board.R:2;
+  var cw=$('boardwrap').clientWidth||360;
+  geo.dpr=Math.min(window.devicePixelRatio||1,2);
+  var s=Math.min(42,cw/(SQ3*(2*R+1)+0.5));
+  geo.s=s;geo.W=cw;
+  geo.oy=1.5*s*KY*R+s*KY+64;
+  geo.H=Math.ceil(geo.oy+1.5*s*KY*R+s*KY+16);
+  geo.ox=cw/2;
+  cv.width=Math.round(cw*geo.dpr);cv.height=Math.round(geo.H*geo.dpr);
+  cv.style.height=geo.H+'px';
+}
+function cellXY(c){return [geo.ox+geo.s*SQ3*(c.q+c.r/2),geo.oy+geo.s*1.5*KY*c.r];}
+function hexPts(x,y,s){var p=[];for(var k=0;k<6;k++){var a=(30+60*k)*Math.PI/180;p.push([x+s*Math.cos(a),y+s*KY*Math.sin(a)]);}return p;}
+function hexPath(g,x,y,s){var p=hexPts(x,y,s);g.beginPath();g.moveTo(p[0][0],p[0][1]);for(var k=1;k<6;k++)g.lineTo(p[k][0],p[k][1]);g.closePath();}
+function slab(g,x,y,s,th,col,face){
+  var p=hexPts(x,y,s);
+  g.fillStyle=shade(col,-0.28);g.beginPath();g.moveTo(p[2][0],p[2][1]);g.lineTo(p[1][0],p[1][1]);g.lineTo(p[1][0],p[1][1]+th);g.lineTo(p[2][0],p[2][1]+th);g.closePath();g.fill();
+  g.fillStyle=shade(col,-0.45);g.beginPath();g.moveTo(p[1][0],p[1][1]);g.lineTo(p[0][0],p[0][1]);g.lineTo(p[0][0],p[0][1]+th);g.lineTo(p[1][0],p[1][1]+th);g.closePath();g.fill();
+  hexPath(g,x,y,s);g.fillStyle=face||shade(col,0.08);g.fill();
+  g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;g.stroke();
+}
+function ftext(g,t,x,y,size,color,maxW){
+  g.font='bold '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';
+  if(maxW){var w=g.measureText(t).width;if(w>maxW){size=Math.max(6,Math.floor(size*maxW/w));g.font='bold '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';}}
+  g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.5)';g.strokeText(t,x,y);g.fillStyle=color||'#fff';g.fillText(t,x,y);
+}
+function drawStack(g,x,y,s,st,th,label){
+  if(!st.length)return;
+  g.fillStyle='rgba(0,0,0,.16)';hexPath(g,x+2,y+4,s);g.fill();
+  for(var k=0;k<st.length;k++){
+    var yy=y-k*th,c=st[k];
+    slab(g,x,yy,s,th,colOf(c));
+    if(k<st.length-1&&th>=5){g.font=Math.round(th*1.05)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(VALUES[c].icon,x,yy+s*KY+th*0.5);}
+  }
+  var t=hxTopRun(st),ty=y-(st.length-1)*th,V=VALUES[t.c];
+  g.font=Math.round(s*0.85)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';
+  g.fillText(V.icon,x,ty-s*0.1);
+  if(label)ftext(g,V.short+' '+t.n+'/'+HX_CLEAR,x,ty+s*KY*0.52,Math.max(9,Math.round(s*0.34)),t.n>=8?'#ffe45c':'#fff',s*1.55);
+}
+function drawGhostPiece(g,x,y,s,th,c,alpha){g.globalAlpha=alpha;slab(g,x,y,s,th,colOf(c));g.globalAlpha=1;}
+function now0(){return performance.now();}
+var lastT=0,lastDrawAt=-100;
+function draw(now){
+  var dt=Math.min(60,Math.max(0,now-lastT));lastT=now;
+  var g=cx,s=geo.s,b=S.board;
+  g.setTransform(geo.dpr,0,0,geo.dpr,0,0);g.clearRect(0,0,geo.W,geo.H);
+  if(!b)return;
+  var pulse=0.5+0.5*Math.sin(now/180);
+  var canPlace=S.sel>=0&&S.phase==='play'&&!S.busy;
+  var toolPick=S.tool==='vac'||S.tool==='swap';
+  anim.fly=anim.fly.filter(function(p){return now<p.t0+p.dur+60;});
+  for(var i=0;i<b.cells.length;i++){
+    var c=b.cells[i],xy=cellXY(c),x=xy[0],y=xy[1];
+    var by=0,bt=anim.bounce[i];
+    if(bt){var kk=(now-bt)/420;if(kk<1)by=-Math.sin(kk*Math.PI)*9;else delete anim.bounce[i];}
+    slab(g,x,y,s*0.97,4,'#d9b995','#f1dfca');
+    if(c.ob){
+      slab(g,x,y+by,s*0.9,8,'#607d8b','#78909c');
+      var F=VALUES[c.ob.vi].foe;
+      g.font=Math.round(s*0.8)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(F.icon,x,y-3);
+      ftext(g,F.name,x,y+s*KY*0.55,Math.max(8,Math.round(s*0.3)),'#ffe0e0',s*1.55);
+    }else if(c.st.length){
+      var hidden=0;
+      for(var q=0;q<anim.fly.length;q++){var p=anim.fly[q];if(p.to===i&&now<p.t0+p.dur)hidden++;}
+      var vis=c.st.slice(0,Math.max(0,c.st.length-hidden));
+      var dy=0,dr=anim.drop[i];
+      if(dr){var k2=(now-dr)/240;if(k2<1)dy=-(1-k2)*(1-k2)*46;else delete anim.drop[i];}
+      drawStack(g,x,y+by+dy,s,vis,thFor(c.st.length),true);
+      if(toolPick&&(S.tool==='vac'||S.tool==='swap')){hexPath(g,x,y,s);g.strokeStyle='rgba(30,136,229,'+(0.4+0.5*pulse)+')';g.lineWidth=2.5;g.stroke();}
+      if(S.tool==='swap'&&S.toolA===i){hexPath(g,x,y,s);g.strokeStyle='#1e88e5';g.lineWidth=4;g.stroke();}
+    }else if(canPlace){
+      hexPath(g,x,y,s*0.93);g.fillStyle='rgba(255,105,0,'+(0.12+0.15*pulse)+')';g.fill();
+      g.strokeStyle='rgba(255,105,0,'+(0.5+0.5*pulse)+')';g.lineWidth=2.5;g.stroke();
+    }
+  }
+  // flying pieces
+  for(var f=0;f<anim.fly.length;f++){
+    var p=anim.fly[f];
+    var t=(now-p.t0)/p.dur;
+    if(p.up){
+      if(t<0){drawGhostPiece(g,p.x0,p.y0-p.lv0*p.th0,s,p.th0,p.c,1);}
+      else if(t<1){drawGhostPiece(g,p.x0,p.y0-p.lv0*p.th0-t*s*1.8,s*(1+0.25*t),p.th0,p.c,1-t);}
+    }else{
+      if(t<0)drawGhostPiece(g,p.x0,p.y0-p.lv0*p.th0,s,p.th0,p.c,1);
+      else if(t<1){
+        var e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+        var px=p.x0+(p.x1-p.x0)*e,py=p.y0+(p.y1-p.y0)*e-Math.sin(Math.PI*e)*s*1.1;
+        var lv=p.lv0*p.th0+(p.lv1*p.th1-p.lv0*p.th0)*e;
+        drawGhostPiece(g,px,py-lv,s,Math.max(p.th0,p.th1),p.c,1);
+      }
+    }
+  }
+  // ghosts (repelled foes)
+  anim.ghosts=anim.ghosts.filter(function(o){return now-o.t0<900;});
+  anim.ghosts.forEach(function(o){var k=(now-o.t0)/900;g.globalAlpha=1-k;g.font=Math.round(s*0.9*(1+k*0.6))+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(o.icon,o.x+k*s*1.2,o.y-k*s*1.6-4);g.globalAlpha=1;});
+  // particles
+  var pp=anim.parts;
+  for(var a=pp.length-1;a>=0;a--){
+    var P=pp[a];P.life-=dt;if(P.life<=0){pp.splice(a,1);continue;}
+    P.x+=P.vx*dt/16;P.y+=P.vy*dt/16;P.vy+=0.18*dt/16;
+    g.globalAlpha=Math.min(1,P.life/300);g.fillStyle=P.col;
+    if(P.txt){g.font=P.sz+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(P.txt,P.x,P.y);}
+    else{g.fillRect(P.x-P.sz/2,P.y-P.sz/2,P.sz,P.sz);}
+    g.globalAlpha=1;
+  }
+  // floating score
+  anim.floats=anim.floats.filter(function(o){return now-o.t0<1000;});
+  anim.floats.forEach(function(o){var k=(now-o.t0)/1000;g.globalAlpha=1-k;ftext(g,o.txt,o.x,o.y-k*34,15,o.col);g.globalAlpha=1;});
+}
+function frame(){var t=now0();if(t-lastDrawAt<14)return;lastDrawAt=t;draw(t);}
+function rafLoop(){frame();requestAnimationFrame(rafLoop);}
+requestAnimationFrame(rafLoop);
+setInterval(frame,50);
+function burst(x,y,col,n){for(var i=0;i<n;i++){var a=Math.random()*6.283,v=2+Math.random()*4;anim.parts.push({x:x,y:y-10,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2.5,life:600+Math.random()*500,col:Math.random()<0.3?'#fff':col,sz:3+Math.random()*4});}}
+function confetti(){for(var i=0;i<70;i++){anim.parts.push({x:Math.random()*geo.W,y:-10,vx:(Math.random()-0.5)*3,vy:Math.random()*3,life:1600+Math.random()*900,col:VALUES[i%8].color,sz:4+Math.random()*5});}}
+
+/* ---------- UI helpers ---------- */
+function showModal(html){$('sheet').innerHTML=html;$('modal').className='show';$('sheet').scrollTop=0;}
+function hideModal(){$('modal').className='';}
+function showCard(vi,opt){
+  var V=VALUES[vi],el=$('card');el.style.setProperty('--c',V.color);
+  el.innerHTML='<div class="ci">'+V.icon+'</div><div class="cn">'+V.full+'</div><div class="cd">'+V.desc+'</div>'+(opt.act?'<div class="ca">比如:'+opt.act+'</div>':'')+(opt.cnt?'<div class="cc">你已践行 ×'+opt.cnt+' 次</div>':'')+(opt.first?'<div class="cf">✨ 首次点亮</div>':'');
+  el.className='show';clearTimeout(cardT);cardT=setTimeout(hideCard,opt.first?3200:(opt.info?2600:1600));
+}
+function hideCard(){$('card').className='';}
+$('card').addEventListener('click',hideCard);
+function toast(t){$('toast').innerHTML='<span>'+t+'</span>';clearTimeout(toastT);toastT=setTimeout(function(){$('toast').innerHTML='';},2200);}
+function chainBanner(n){$('chain').innerHTML='<span>连锁 ×'+n+' · 共创共识:一个人快,一群人远</span>';clearTimeout(chainT);chainT=setTimeout(function(){$('chain').innerHTML='';},1800);}
+function rnd(a){return a[Math.floor(Math.random()*a.length)];}
+
+function buildStatic(){
+  var w='';VALUES.forEach(function(V){w+='<div class="wc dim" id="wc'+V.id+'" style="--c:'+V.color+'" data-vi="'+V.id+'"><i>'+V.icon+'</i><b>'+V.short+'</b><em>0</em></div>';});
+  $('wall').innerHTML=w;
+  $('wall').addEventListener('click',function(e){var t=e.target;while(t&&!t.dataset.vi)t=t.parentNode;if(t&&t.dataset&&t.dataset.vi!==undefined){var v=+t.dataset.vi;showCard(v,{act:rnd(VALUES[v].acts),cnt:S.cnt[v],info:true});}});
+  var tl='';PRODUCTS.forEach(function(p){tl+='<button class="tl" data-t="'+p.k+'"><b>'+p.icon+p.name+' · '+p.act+' <em id="tc_'+p.k+'" style="font-style:normal;color:#ff6900"></em></b><small>'+p.val+'</small></button>';});
+  $('tools').innerHTML=tl;
+  var tr='';for(var i=0;i<3;i++)tr+='<div class="slot empty" id="sl'+i+'" data-i="'+i+'"><canvas width="192" height="192"></canvas><div class="cap"></div></div>';
+  $('tray').innerHTML=tr;
+  var tk=FAKE.concat(FAKE).map(function(t){return '<span style="margin-right:36px">'+t+'</span>';}).join('');
+  $('tickIn').innerHTML=tk+'<span style="margin-left:0;color:#b09070">(以上为演示数据)</span>';
+  $('seedNote').innerHTML='📅 每日种子 '+dateStr+':全公司同一天同一关出牌序列相同(演示模式会改变出牌)';
+}
+buildStatic();
+function renderHud(){
+  var L=LEVELS[S.lv];
+  $('hud').innerHTML='<span>第 <b>'+L.n+'</b>/5 关 '+L.title+'</span><span>得分 <b>'+S.score+'</b></span><span>最高连锁 <b>'+S.maxChain+'</b></span><span>最好 <b>'+S.best+'</b></span>';
+  var gp=hxGoalProgress(L,S.ls,S.cnt);
+  $('goals').innerHTML=gp.map(function(p){return '<span class="gc'+(p.done?' ok':'')+'">'+(p.done?'✅ ':'🎯 ')+p.txt+' ('+p.cur+'/'+p.need+')</span>';}).join('');
+  VALUES.forEach(function(V){var el=$('wc'+V.id);el.querySelector('em').textContent=S.cnt[V.id];el.className=el.className.replace(' dim','')+(S.cnt[V.id]?'':' dim');});
+  PRODUCTS.forEach(function(p){var el=document.querySelector('.tl[data-t="'+p.k+'"]');var n=S.tools[p.k];$('tc_'+p.k).textContent=S.demo?'×∞':'×'+n;el.className='tl'+(S.tool===p.k?' on':'')+((!S.demo&&n<=0)?' zero':'');});
+}
+function renderTray(fresh){
+  for(var i=0;i<3;i++){
+    var el=$('sl'+i),st=S.tray[i],c=el.querySelector('canvas'),g=c.getContext('2d');
+    g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,96,96);
+    el.className='slot'+(st?'':' empty')+(S.sel===i?' sel':'')+(fresh&&st?' in':'');
+    if(st){var th=Math.min(12,Math.floor(62/st.length));drawStack(g,48,96-24-6,24,st,th,true);var t=hxTopRun(st);el.querySelector('.cap').textContent=st.length+'片 · 顶:'+VALUES[t.c].short+'×'+t.n;}
+    else el.querySelector('.cap').textContent='';
+  }
+}
+function renderHint(){
+  var h=$('hint');
+  if(S.phase!=='play'){h.innerHTML='';return;}
+  if(S.tool==='gather'){
+    var cols=[];S.board.cells.forEach(function(c){if(c.st.length){var t=hxTopRun(c.st).c;if(cols.indexOf(t)<0)cols.push(t);}});
+    h.innerHTML='🏠 选一种颜色,全场该色顶层片向最大一叠汇聚:'+cols.map(function(v){return '<span class="chip" style="--c:'+colOf(v)+'" data-g="'+v+'">'+VALUES[v].icon+VALUES[v].short+'</span>';}).join('');
+  }else if(S.tool==='vac')h.textContent='🤖 点棋盘上一叠把它清掉(主人翁精神:没人管的我来清)';
+  else if(S.tool==='swap')h.textContent=S.toolA>=0?'📶 再点另一叠完成互换':'📶 点两叠互换位置(信任第一:坦诚交换信息)';
+  else if(S.sel>=0)h.textContent='点高亮的空格放下这一叠(也可以直接拖过去)';
+  else h.textContent='点选下方一叠,再点棋盘空格放下;灰色反面角色格不能放';
+}
+function renderAll(fresh){renderHud();renderTray(fresh);renderHint();}
+$('hint').addEventListener('click',function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-g');if(v!==null&&v!==undefined)useGather(+v);});
+
+/* ---------- game flow ---------- */
+function fillTray(){
+  var L=LEVELS[S.lv];
+  var need=hxNeedColors(L,S.ls,S.cnt);
+  for(var i=0;i<3;i++){S.tray[i]=S.demo?hxGenBoost(S.rngT,L.colors,S.board,need):hxGenStack(S.rngT,L.colors);}
+}
+function startLevel(i,skipIntro){
+  S.lv=i;var L=LEVELS[i];
+  S.board=hxSetupBoard(L,seedFor(i));S.rngT=mulberry32(seedFor(i));S.ls=hxNewStat();
+  S.tools={vac:2,swap:2,refresh:2,gather:2};S.reviveUsed=false;S.sel=-1;S.tool=null;S.toolA=-1;S.busy=false;S.forced=[];S.autoTicks=0;S.autoRef=0;
+  anim.fly=[];anim.parts=[];anim.floats=[];anim.ghosts=[];anim.bounce={};anim.drop={};
+  fillTray();layout();
+  if(skipIntro){S.phase='play';hideModal();renderAll(true);return;}
+  S.phase='intro';
+  var f=L.focus.length>4?'<p>🌟 本关重点:<b>八条价值观全部点亮</b>。每一条都要至少践行一次。</p>'+VALUES.map(function(V){return '<span title="'+V.desc+'" style="font-size:22px">'+V.icon+'</span>';}).join(' '):L.focus.map(function(v){var V=VALUES[v];return '<div class="fv" style="--c:'+V.color+'"><div class="ic">'+V.icon+'</div><div class="tx"><b>'+V.full+'</b><br>'+V.desc+'<br>反面角色:'+V.foe.icon+V.foe.name+'</div></div>';}).join('');
+  var goals=hxGoalProgress(L,S.ls,S.cnt).map(function(p){return '· '+p.txt;}).join('<br>');
+  showModal('<h2>第 '+L.n+' 关 · '+L.title+'</h2>'+f+'<p><b>本关目标</b><br>'+goals+'</p><p style="background:#fff4e6;border-radius:8px;padding:6px">'+RULE+'</p><div class="brow"><button class="btn" data-act="begin">开始</button></div>');
+  renderAll(true);
+}
+function beginPlay(){hideModal();S.phase='play';renderAll();}
+function selectSlot(i){S.sel=(S.sel===i)?-1:i;S.tool=null;S.toolA=-1;renderAll();}
+
+function doPlace(slot,cell){
+  if(S.busy||S.phase!=='play')return false;
+  var st=S.tray[slot];if(!st)return false;
+  if(!hxPlace(S.board,cell,st))return false;
+  S.tray[slot]=null;S.sel=-1;S.tool=null;S.toolA=-1;
+  anim.drop[cell]=now0();SFX.place();
+  S.busy=true;S.pl={flows:0,clears:0};S.autoRef=0;
+  renderAll();
+  setTimeout(runSteps,200*sp());
+  return true;
+}
+function stepNext(){
+  while(S.forced.length){
+    var f=S.forced.shift(),A=S.board.cells[f.from],B=S.board.cells[f.to];
+    if(A.st.length&&B.st.length&&hxTopRun(A.st).c===f.c&&hxTopRun(B.st).c===f.c)return hxDoFlow(S.board,f.from,f.to);
+  }
+  return hxNext(S.board);
+}
+function runSteps(){
+  var ev=stepNext();
+  if(!ev){finishPlacement();return;}
+  var d=applyEvent(ev);
+  setTimeout(runSteps,d);
+}
+function applyEvent(ev){
+  var n=now0(),s=geo.s,b=S.board,k;
+  if(ev.t==='flow'){
+    S.pl.flows++;
+    var A=cellXY(b.cells[ev.from]),B=cellXY(b.cells[ev.to]);
+    var th0=thFor(ev.fromLeft+ev.n),th1=thFor(b.cells[ev.to].st.length);
+    for(k=0;k<ev.n;k++)anim.fly.push({x0:A[0],y0:A[1],lv0:ev.fromLeft+(ev.n-1-k),th0:th0,x1:B[0],y1:B[1],lv1:ev.toBefore+k,th1:th1,c:ev.c,t0:n+k*55*sp(),dur:260*sp(),to:ev.to});
+    S.score+=ev.n*2;SFX.flow(Math.min(ev.n,8));
+    for(k=0;k<Math.min(ev.n,6);k++)SFX.flow(k);
+    renderHud();
+    return (ev.n*55+280)*sp();
+  }
+  // clear
+  S.pl.clears++;
+  var c=ev.c,V=VALUES[c],P=cellXY(b.cells[ev.cell]),th=thFor(ev.left+HX_CLEAR);
+  for(k=0;k<HX_CLEAR;k++)anim.fly.push({up:true,x0:P[0],y0:P[1],lv0:ev.left+(HX_CLEAR-1-k),th0:th,c:c,t0:n+k*22*sp(),dur:420*sp(),to:-1});
+  anim.bounce[ev.cell]=n+200*sp();
+  burst(P[0],P[1]-ev.left*th,V.color,30);
+  var gain=100*S.pl.clears;S.score+=gain;
+  anim.floats.push({x:P[0],y:P[1]-30,txt:'+'+gain,col:'#ffe45c',t0:n});
+  var first=S.cnt[c]===0;
+  S.cnt[c]++;S.ls.clr[c]++;S.ls.any++;
+  SFX.clear();
+  var wc=$('wc'+c);wc.classList.remove('flash');void wc.offsetWidth;wc.classList.add('flash');
+  showCard(c,{act:rnd(V.acts),cnt:S.cnt[c],first:first});
+  ev.repel.forEach(function(r){
+    var F=VALUES[r.vi].foe,Q=cellXY(b.cells[r.cell]);
+    S.ls.rep[r.vi]++;S.repCnt[r.vi]++;S.score+=150;
+    anim.ghosts.push({icon:F.icon,x:Q[0],y:Q[1],t0:n});burst(Q[0],Q[1],'#888',16);
+    toast('用 '+V.full+' 击退了 '+F.icon+F.name+'!');SFX.repel();
+  });
+  if(!S.allLit&&S.cnt.every(function(x){return x>0;})){S.allLit=true;confetti();SFX.all();chainBanner0('🎉 八条全亮!你已践行全部 8 条价值观');}
+  renderHud();
+  return (480+(ev.repel.length?200:0))*sp();
+}
+function chainBanner0(t){$('chain').innerHTML='<span>'+t+'</span>';clearTimeout(chainT);chainT=setTimeout(function(){$('chain').innerHTML='';},2600);}
+function finishPlacement(){
+  var n=S.pl?S.pl.flows+S.pl.clears:0;
+  if(n>=2){chainBanner(n);S.score+=30*(n-1);S.maxChain=Math.max(S.maxChain,n);}
+  S.busy=false;S.forced=[];S.pl=null;
+  checkEnd();
+}
+function checkEnd(){
+  var L=LEVELS[S.lv];
+  if(hxGoalsDone(L,S.ls,S.cnt)){S.phase='win';renderAll();showWin();return;}
+  if(S.tray.every(function(x){return !x;}))fillTray();
+  renderAll(true);
+  if(hxLose(S.board,S.tray.filter(Boolean).length)){S.phase='fail';SFX.bad();showFail();}
+}
+function showWin(){
+  var L=LEVELS[S.lv],rows='';
+  VALUES.forEach(function(V){
+    var n=S.ls.clr[V.id],r=S.ls.rep[V.id];
+    if(n||r)rows+='<div class="fv" style="--c:'+V.color+'"><div class="ic">'+V.icon+'</div><div class="tx"><b>'+V.full+' ×'+n+'</b><br>'+V.desc+(r?'<br>击退了 '+V.foe.icon+V.foe.name+' ×'+r:'')+'</div></div>';
+  });
+  var last=S.lv===LEVELS.length-1;
+  showModal('<h2>🎉 第 '+L.n+' 关通关</h2><p style="text-align:center">本关你践行了这些价值观:</p>'+rows+'<p style="text-align:center">当前得分 <b>'+S.score+'</b></p><div class="brow"><button class="btn" data-act="next">'+(last?'去价值观小测':'下一关')+'</button></div>');
+}
+function nextLevel(){
+  hideModal();
+  if(S.lv>=LEVELS.length-1){startQuiz();return;}
+  startLevel(S.lv+1);
+}
+function showFail(){
+  var can=!S.reviveUsed||S.demo;
+  showModal('<h2>棋盘满啦</h2><p style="text-align:center;font-size:16px;font-weight:700;color:#c28a00">💪 坚韧乐观:永远相信美好的事情即将发生</p><p style="text-align:center">复盘一下,再来一次。'+(can?'也可以请同事帮忙清掉 3 叠。':'')+'</p><div class="brow">'+(can?'<button class="btn" data-act="revive">🙋 找同事帮忙</button>':'')+'<button class="btn g" data-act="retry">重来本关</button></div>');
+}
+function revive(){
+  S.reviveUsed=true;
+  var idx=[];S.board.cells.forEach(function(c,i){if(c.st.length)idx.push(i);});
+  idx.sort(function(a,b){return S.board.cells[b].st.length-S.board.cells[a].st.length;});
+  idx.slice(0,3).forEach(function(i){clearStackVisual(i);});
+  hideModal();S.phase='play';renderAll();
+}
+function clearStackVisual(i){
+  var c=S.board.cells[i],P=cellXY(c),n=now0(),th=thFor(c.st.length);
+  for(var k=0;k<c.st.length;k++)anim.fly.push({up:true,x0:P[0],y0:P[1],lv0:k,th0:th,c:c.st[k],t0:n+k*20*sp(),dur:400*sp(),to:-1});
+  burst(P[0],P[1],'#ff6900',14);c.st=[];
+}
+
+/* ---------- tools ---------- */
+function toolLeft(k){return S.demo||S.tools[k]>0;}
+function spend(k){if(!S.demo)S.tools[k]--;}
+function pickTool(k){
+  if(S.busy||S.phase!=='play')return;
+  if(!toolLeft(k)){toast('这个道具本关用完啦');return;}
+  if(k==='refresh'){useRefresh();return;}
+  S.tool=(S.tool===k)?null:k;S.toolA=-1;S.sel=-1;renderAll();
+}
+function useRefresh(){
+  if(!toolLeft('refresh'))return;spend('refresh');S.tool=null;S.sel=-1;fillTray();SFX.place();toast('🔊 小爱同学:换个思路,换一批');renderAll(true);
+}
+function useVac(i){
+  var c=S.board.cells[i];if(!c.st.length||!toolLeft('vac'))return false;
+  spend('vac');clearStackVisual(i);S.tool=null;S.toolA=-1;SFX.repel();toast('🤖 扫地机器人:没人管的我来清');
+  S.busy=true;S.pl={flows:0,clears:0};setTimeout(runSteps,300*sp());renderAll();return true;
+}
+function useSwap(a,b){
+  if(a===b||!toolLeft('swap'))return false;
+  var A=S.board.cells[a],B=S.board.cells[b];if(!A.st.length||!B.st.length)return false;
+  spend('swap');var t=A.st;A.st=B.st;B.st=t;anim.drop[a]=now0();anim.drop[b]=now0();
+  S.tool=null;S.toolA=-1;SFX.place();toast('📶 小米路由器:坦诚交换信息');
+  S.busy=true;S.pl={flows:0,clears:0};setTimeout(runSteps,260*sp());renderAll();return true;
+}
+function useGather(col){
+  if(!toolLeft('gather')||S.busy||S.phase!=='play')return false;
+  var cells=[];S.board.cells.forEach(function(c,i){if(c.st.length&&hxTopRun(c.st).c===col)cells.push(i);});
+  if(cells.length<2){toast('这个颜色只有一叠,聚不起来');return false;}
+  var tgt=cells[0];cells.forEach(function(i){if(hxTopRun(S.board.cells[i].st).n>hxTopRun(S.board.cells[tgt].st).n)tgt=i;});
+  S.forced=cells.filter(function(i){return i!==tgt;}).map(function(i){return {from:i,to:tgt,c:col};});
+  spend('gather');S.tool=null;toast('🏠 米家互联:大家往一处使劲');
+  S.busy=true;S.pl={flows:0,clears:0};setTimeout(runSteps,200*sp());renderAll();return true;
+}
+$('tools').addEventListener('click',function(e){var t=e.target;while(t&&!(t.dataset&&t.dataset.t))t=t.parentNode;if(t)pickTool(t.dataset.t);});
+
+/* ---------- input ---------- */
+function cellAt(clientX,clientY){
+  var r=cv.getBoundingClientRect(),px=(clientX-r.left)*(geo.W/r.width),py=(clientY-r.top)*(geo.H/r.height);
+  var best=-1,bd=1e9;
+  S.board.cells.forEach(function(c,i){var p=cellXY(c),dx=px-p[0],dy=(py-p[1])/KY,d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;best=i;}});
+  return bd<geo.s*0.95?best:-1;
+}
+function boardClick(i){
+  if(S.busy||S.phase!=='play'||i<0)return;
+  var c=S.board.cells[i];
+  if(S.tool==='vac'){if(c.st.length)useVac(i);return;}
+  if(S.tool==='swap'){
+    if(!c.st.length)return;
+    if(S.toolA<0){S.toolA=i;renderAll();}else if(S.toolA===i){S.toolA=-1;renderAll();}else useSwap(S.toolA,i);
+    return;
+  }
+  if(c.ob){var V=VALUES[c.ob.vi];toast(V.foe.icon+V.foe.name+':用相邻的「'+V.full+'」色消除来击退');return;}
+  if(S.sel>=0&&hxIsEmpty(c))doPlace(S.sel,i);
+}
+cv.addEventListener('pointerup',function(e){if(!S.board)return;boardClick(cellAt(e.clientX,e.clientY));});
+Array.prototype.forEach.call(document.querySelectorAll('.slot'),function(el){
+  var i=+el.dataset.i;
+  el.addEventListener('pointerdown',function(e){
+    if(S.busy||S.phase!=='play'||!S.tray[i])return;
+    var was=S.sel===i;
+    S.drag={i:i,sx:e.clientX,sy:e.clientY,moved:false,ghost:null,was:was};
+    if(!was){S.sel=i;S.tool=null;S.toolA=-1;renderAll();}
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+  });
+});
+// 拖拽的移动和松手挂在 window 上,不依赖 pointer capture(触屏、鼠标、合成事件都能收到)
+window.addEventListener('pointermove',function(e){
+  var d=S.drag;if(!d)return;
+  if(!d.moved&&Math.abs(e.clientX-d.sx)+Math.abs(e.clientY-d.sy)>10){
+    d.moved=true;
+    var src=document.querySelector('.slot[data-i="'+d.i+'"] canvas');
+    var gc=document.createElement('canvas');gc.width=192;gc.height=192;if(src)gc.getContext('2d').drawImage(src,0,0);
+    gc.style.cssText='position:fixed;width:96px;height:96px;pointer-events:none;z-index:90;opacity:.88';
+    document.body.appendChild(gc);d.ghost=gc;
+  }
+  if(d.ghost){d.ghost.style.left=(e.clientX-48)+'px';d.ghost.style.top=(e.clientY-70)+'px';}
+});
+window.addEventListener('pointerup',function(e){
+  var d=S.drag;if(!d)return;S.drag=null;
+  if(d.ghost&&d.ghost.parentNode)d.ghost.parentNode.removeChild(d.ghost);
+  if(d.moved){
+    S.dragDrop=performance.now();
+    var ci=cellAt(e.clientX,e.clientY);
+    if(ci>=0&&!S.busy&&S.tray[d.i]&&hxIsEmpty(S.board.cells[ci]))doPlace(d.i,ci);
+  } else if(d.was){S.sel=-1;renderAll();}
+});
+window.addEventListener('pointercancel',function(){var d=S.drag;S.drag=null;if(d&&d.ghost&&d.ghost.parentNode)d.ghost.parentNode.removeChild(d.ghost);});
+document.getElementById('modal').addEventListener('click',function(e){
+  var t=e.target;while(t&&t.id!=='modal'&&!(t.dataset&&t.dataset.act))t=t.parentNode;
+  if(!t||!t.dataset||!t.dataset.act)return;
+  modalAct(t.dataset.act,t);
+});
+function modalAct(a,el){
+  if(a==='begin')beginPlay();
+  else if(a==='next')nextLevel();
+  else if(a==='revive')revive();
+  else if(a==='retry'){hideModal();startLevel(S.lv,true);}
+  else if(a==='opt')answerQuiz(+el.dataset.v,el);
+  else if(a==='qnext')nextQuiz();
+  else if(a==='skipq'){S.quiz={skipped:true,right:0,total:0};showSummary();}
+  else if(a==='poster')downloadPoster();
+  else if(a==='again'){resetRun();}
+  else if(a==='closeinfo')hideModal();
+}
+
+/* ---------- quiz ---------- */
+function startQuiz(){
+  S.phase='quiz';var rng=mulberry32(dateNum+99),vs=[0,1,2,3,4,5,6,7];
+  for(var i=vs.length-1;i>0;i--){var j=Math.floor(rng()*(i+1)),t=vs[i];vs[i]=vs[j];vs[j]=t;}
+  S.qs=vs.slice(0,3).map(function(v){
+    var others=[0,1,2,3,4,5,6,7].filter(function(x){return x!==v;});
+    var o=[v];while(o.length<3){var k=others.splice(Math.floor(rng()*others.length),1)[0];o.push(k);}
+    for(var a=o.length-1;a>0;a--){var b=Math.floor(rng()*(a+1)),tt=o[a];o[a]=o[b];o[b]=tt;}
+    return {v:v,act:VALUES[v].acts[Math.floor(rng()*VALUES[v].acts.length)],opts:o};
+  });
+  S.qi=0;S.qRight=0;renderQuiz();
+}
+function renderQuiz(){
+  var q=S.qs[S.qi];
+  showModal('<h2>价值观小测 '+(S.qi+1)+'/3</h2><p style="text-align:center">这条行为,对应哪条价值观?</p><p style="text-align:center;font-size:18px;font-weight:800">「'+q.act+'」</p>'+q.opts.map(function(v){return '<button class="opt" data-act="opt" data-v="'+v+'" data-ok="'+(v===q.v?1:0)+'">'+VALUES[v].icon+' '+VALUES[v].full+'</button>';}).join('')+'<div id="qfb"></div><div class="brow"><button class="btn g" data-act="skipq">跳过小测</button></div>');
+}
+function answerQuiz(v,el){
+  var q=S.qs[S.qi];if(q.done)return;q.done=true;
+  var ok=v===q.v;if(ok)S.qRight++;
+  Array.prototype.forEach.call(document.querySelectorAll('.opt'),function(o){if(+o.dataset.v===q.v)o.classList.add('right');else if(o===el)o.classList.add('wrong');});
+  var V=VALUES[q.v];
+  $('qfb').innerHTML='<p style="font-weight:800;color:'+(ok?'#2d7a2d':'#c62828')+'">'+(ok?'✅ 答对了!':'❌ 答错了,正确答案是「'+V.full+'」')+'</p><p>'+V.icon+' <b>'+V.full+'</b>:'+V.desc+'</p><div class="brow"><button class="btn" data-act="qnext">'+(S.qi>=2?'看总结算':'下一题')+'</button></div>';
+}
+function nextQuiz(){
+  if(S.qi>=2){S.quiz={skipped:false,right:S.qRight,total:3};showSummary();return;}
+  S.qi++;renderQuiz();
+}
+
+/* ---------- summary & poster ---------- */
+function topVi(){var m=0;for(var i=1;i<8;i++)if(S.cnt[i]>S.cnt[m])m=i;return S.cnt[m]>0?m:-1;}
+function personaName(){var t=topVi();return t<0?'价值观新手':VALUES[t].persona;}
+function showSummary(){
+  S.phase='summary';S.done=true;
+  var tv=topVi(),rows='';
+  VALUES.forEach(function(V){
+    var n=S.cnt[V.id],r=S.repCnt[V.id];
+    rows+='<div class="srow'+(n?'':' zero')+'" style="--c:'+V.color+'" data-vi="'+V.id+'" data-n="'+n+'"><div class="ic">'+V.icon+'</div><div class="tx"><b>'+V.full+'</b><br>'+V.desc+'<br>'+(r?'击退过:'+V.foe.icon+V.foe.name+' ×'+r:'反面角色:'+V.foe.icon+V.foe.name+'(未击退)')+'</div><div class="n">×'+n+'</div></div>';
+  });
+  var pass=S.quiz&&!S.quiz.skipped&&S.quiz.right===3;
+  var qtxt=!S.quiz||S.quiz.skipped?'小测:已跳过':'小测:答对 '+S.quiz.right+'/3'+(pass?' · 🏅 称号「价值观通」':'');
+  var newBest=false;
+  if(!S.demo&&S.score>S.best){S.best=S.score;newBest=true;try{localStorage.setItem('hexa_best',String(S.best));}catch(e){}}
+  var total=S.cnt.reduce(function(a,b){return a+b;},0);
+  showModal('<h2>🏆 总结算'+(S.demo?'<span class="demotag">演示模式完成</span>':'')+'</h2><div class="persona">今天的你:<span>'+(tv>=0?VALUES[tv].icon:'')+' '+personaName()+'</span></div><p style="text-align:center;font-size:12px">共践行价值观 '+total+' 次'+(tv>=0?',最多的是「'+VALUES[tv].full+'」':'')+'</p>'+rows+'<p style="text-align:center">总分 <b>'+S.score+'</b> · 最高连锁 <b>'+S.maxChain+'</b>'+(S.demo?'(演示不计入最好成绩)':' · 最好成绩 <b>'+S.best+'</b>'+(newBest?' 🎉新纪录':''))+'</p><p style="text-align:center">'+qtxt+'</p><div class="brow"><button class="btn" data-act="poster">⬇ 下载战报海报</button><button class="btn g" data-act="again">再玩一次</button></div>');
+  document.documentElement.setAttribute('data-done','1');
+  renderAll();
+}
+function makePoster(){
+  var c=document.createElement('canvas');c.width=540;c.height=860;var g=c.getContext('2d');
+  var gr=g.createLinearGradient(0,0,540,860);gr.addColorStop(0,'#ff6900');gr.addColorStop(1,'#ffb066');g.fillStyle=gr;g.fillRect(0,0,540,860);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+  g.font='bold 32px "PingFang SC",sans-serif';g.fillText('价值观六边形叠叠乐',270,52);
+  g.font='15px "PingFang SC",sans-serif';g.fillText('小米价值观 · 战报'+(S.demo?'(演示模式)':'')+' · '+dateStr,270,88);
+  var tv=topVi();
+  g.font='bold 26px "PingFang SC",sans-serif';g.fillText('今天的你:'+(tv>=0?VALUES[tv].icon:'')+personaName(),270,134);
+  var mx=Math.max.apply(null,S.cnt.concat([1]));
+  for(var i=0;i<8;i++){
+    var V=VALUES[i],y=168+i*77;
+    g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.moveTo(30,y);g.arcTo(510,y,510,y+68,14);g.arcTo(510,y+68,30,y+68,14);g.arcTo(30,y+68,30,y,14);g.arcTo(30,y,510,y,14);g.closePath();g.fill();
+    g.fillStyle=V.color;g.fillRect(30,y+8,6,52);
+    g.font='34px sans-serif';g.textAlign='center';g.fillStyle='#000';g.fillText(V.icon,66,y+34);
+    g.textAlign='left';g.fillStyle='#3a2a1c';g.font='bold 18px "PingFang SC",sans-serif';g.fillText(V.full,96,y+22);
+    g.font='12px "PingFang SC",sans-serif';g.fillStyle='#7a5a40';g.fillText(V.desc,96,y+44);
+    g.fillStyle='#f1dcc8';g.fillRect(330,y+28,110,10);g.fillStyle=V.color;g.fillRect(330,y+28,110*S.cnt[i]/mx,10);
+    g.textAlign='right';g.fillStyle=V.color;g.font='bold 28px "PingFang SC",sans-serif';g.fillText('×'+S.cnt[i],495,y+30);
+  }
+  g.textAlign='center';g.fillStyle='#fff';g.font='bold 20px "PingFang SC",sans-serif';
+  g.fillText('总分 '+S.score+' · 最高连锁 '+S.maxChain,270,806);
+  g.font='12px "PingFang SC",sans-serif';g.fillText('践行价值观,从每一次小行动开始',270,837);
+  return c;
+}
+function downloadPoster(){
+  var c=makePoster(),a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='hexa-poster.png';document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+function resetRun(){
+  S.score=0;S.maxChain=0;S.cnt=[0,0,0,0,0,0,0,0];S.repCnt=[0,0,0,0,0,0,0,0];S.allLit=false;S.demo=false;S.auto=null;S.fast=false;S.quiz=null;S.done=false;
+  document.documentElement.removeAttribute('data-done');hideModal();startLevel(0);
+}
+
+/* ---------- AI / demo ---------- */
+function aiBest(){
+  var L=LEVELS[S.lv],need=hxNeedColors(L,S.ls,S.cnt),best=null,empties=hxEmpty(S.board);
+  for(var s=0;s<3;s++){
+    var st=S.tray[s];if(!st)continue;
+    for(var e=0;e<empties.length;e++){
+      var ci=empties[e],b=hxClone(S.board),adj=0,t=hxTopRun(st).c;
+      b.cells[ci].nb.forEach(function(j){var x=b.cells[j];if(x.st.length&&hxTopRun(x.st).c===t)adj++;});
+      hxPlace(b,ci,st);
+      var ev=hxSimulate(b),clears=0,rep=0,goal=0;
+      ev.forEach(function(x){if(x.t==='clear'){clears++;rep+=x.repel.length;if(need.indexOf(x.c)>=0)goal++;}});
+      var after=hxEmpty(b).length,rest=S.tray.filter(function(z,k){return z&&k!==s;}).length;
+      var om=0;S.board.cells[ci].nb.forEach(function(j){var o=S.board.cells[j];if(o.ob&&o.ob.vi===t&&need.indexOf(t)>=0)om++;});
+      var sc=clears*120+ev.length*8+goal*80+rep*150+adj*6+after*3+om*70;
+      if(after===0&&rest>0)sc-=300;
+      if(!best||sc>best.score)best={slot:s,cell:ci,score:sc,after:after,rest:rest};
+    }
+  }
+  return best;
+}
+function aiStep(){
+  if(S.busy||S.phase!=='play')return false;
+  var m=aiBest(),e=hxEmpty(S.board).length;
+  if(!m){return false;}
+  if(m.after<=1&&m.score<150&&m.rest>0&&toolLeft('vac')){
+    var idx=-1,mh=-1;S.board.cells.forEach(function(c,i){if(c.st.length&&c.st.length>mh){mh=c.st.length;idx=i;}});
+    if(idx>=0)return useVac(idx);
+  }
+  if(m.score<20&&e<=4&&S.autoRef<1&&toolLeft('refresh')){S.autoRef++;useRefresh();return true;}
+  return doPlace(m.slot,m.cell);
+}
+function forceWin(){
+  var L=LEVELS[S.lv];
+  L.goals.forEach(function(g){
+    if(g.k==='any'){while(S.ls.any<g.n){S.ls.any++;S.cnt[L.colors[0]]++;}}
+    if(g.k==='clr'){while(S.ls.clr[g.vi]<g.n){S.ls.clr[g.vi]++;S.ls.any++;S.cnt[g.vi]++;}}
+    if(g.k==='rep'){if(S.ls.rep[g.vi]<1){S.ls.rep[g.vi]++;S.repCnt[g.vi]++;}}
+    if(g.k==='all'){for(var i=0;i<8;i++)if(!S.cnt[i]){S.cnt[i]++;S.ls.clr[i]++;}}
+  });
+  S.busy=false;checkEnd();
+}
+function demoTick(){
+  if(!S.auto)return;
+  var p=S.phase,key=p+':'+S.lv+':'+S.qi;
+  if(S.dkey!==key){S.dkey=key;S.dwell=0;}S.dwell++;
+  if(p==='intro'){if(S.dwell>=5)beginPlay();return;}
+  if(p==='play'){
+    if(S.busy)return;
+    S.autoTicks++;
+    if(S.autoTicks>70){S.forceCount=(S.forceCount||0)+1;forceWin();return;}
+    aiStep();return;
+  }
+  if(p==='win'){if(S.auto==='level'){S.auto=null;return;}if(S.dwell>=5)nextLevel();return;}
+  if(p==='fail'){revive();return;}
+  if(p==='quiz'){
+    var q=S.qs&&S.qs[S.qi];
+    if(S.dwell<3)return;
+    if(q&&!q.done){var el=document.querySelector('.opt[data-ok="1"]');if(el)answerQuiz(+el.dataset.v,el);}
+    else if(q&&q.done)nextQuiz();
+    return;
+  }
+  if(p==='summary'){S.auto=null;S.fast=false;}
+}
+setInterval(demoTick,400);
+function enterDemo(){S.demo=true;}
+$('dA').addEventListener('click',function(){enterDemo();if(S.phase==='intro')beginPlay();S.sel=-1;aiStep();});
+$('dL').addEventListener('click',function(){enterDemo();S.auto='level';S.fast=true;});
+$('dN').addEventListener('click',function(){
+  enterDemo();if(S.busy){S.busy=false;S.forced=[];}
+  hideModal();
+  if(S.phase==='summary')return;
+  if(S.lv>=LEVELS.length-1){startQuiz();return;}
+  startLevel(S.lv+1);
+});
+$('dAll').addEventListener('click',function(){enterDemo();S.auto='all';S.fast=true;if(S.phase==='summary'){resetRun();S.demo=true;S.auto='all';S.fast=true;}});
+$('dEnd').addEventListener('click',function(){
+  enterDemo();S.auto=null;S.busy=false;
+  for(var i=0;i<8;i++)if(!S.cnt[i]){S.cnt[i]=1+(i*3+dateNum)%3;}
+  for(var j=0;j<8;j+=2)if(!S.repCnt[j])S.repCnt[j]=1;
+  if(!S.score)S.score=3200;if(!S.maxChain)S.maxChain=4;
+  S.quiz={skipped:true,right:0,total:0};showSummary();
+});
+$('dStop').addEventListener('click',function(){S.auto=null;S.fast=false;});
+
+/* ---------- init ---------- */
+startLevel(0);
+window.addEventListener('resize',function(){layout();});
+window.__HEXA={S:S,cellXY:cellXY,cv:cv,geo:geo};
+})();
+</script>
+</body></html>
